@@ -3,100 +3,161 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>切り抜き動画ジェネレーター（Cloudflareルーター連携版）</title>
+    <title>本格動画編集ジェネレーター</title>
     <script src="https://cdn.tailwindcss.com"></script>
 </head>
-<body class="bg-slate-900 text-slate-100 min-h-screen flex flex-col items-center p-4">
-    <div class="w-full max-w-md bg-slate-800 rounded-2xl shadow-xl p-6 space-y-6">
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col items-center p-4">
+    <div class="w-full max-w-lg bg-slate-900 border border-slate-800 rounded-2xl shadow-2xl p-6 space-y-6">
         <div class="text-center space-y-1">
-            <h1 class="text-2xl font-bold text-pink-400">切り抜き動画メーカー</h1>
-            <p class="text-xs text-slate-400">Cloudflareルーター ＆ 外部GPU連携版</p>
+            <h1 class="text-2xl font-bold text-pink-400">Pro Video Clipper</h1>
+            <p class="text-xs text-slate-400">本格カット・テロップ・BGM統合エディタ</p>
         </div>
 
-        <!-- サーバー接続設定エリア -->
-        <div class="space-y-3 bg-slate-900/60 p-4 rounded-xl border border-slate-700">
+        <!-- サーバー接続設定 -->
+        <div class="space-y-2 bg-slate-950 p-4 rounded-xl border border-slate-800">
+            <label class="text-xs font-semibold text-slate-300">GPUバックエンドサーバー URL</label>
+            <input type="text" id="gpuServerUrl" value="" 
+                   placeholder="https://xxxx.ngrok-free.app/process-video"
+                   class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2.5 text-xs text-slate-200 focus:outline-none focus:border-pink-500">
+        </div>
+
+        <!-- 素材アップロード -->
+        <div class="grid grid-cols-1 gap-4">
             <div class="space-y-1">
-                <label class="text-xs font-semibold text-slate-300">① 中継ルーターURL (Cloudflare Workers)</label>
-                <input type="text" id="routerUrl" value="https://your-router.workers.dev" 
-                       placeholder="https://xxx.workers.dev"
-                       class="w-full bg-slate-950 border border-slate-700 rounded-lg p-2.5 text-xs text-slate-200 focus:outline-none focus:border-pink-500">
+                <label class="text-xs font-semibold text-slate-300">メイン動画ファイル</label>
+                <input type="file" id="videoFile" accept="video/*" 
+                       class="w-full text-xs text-slate-400 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-pink-500 file:text-white hover:file:bg-pink-600 cursor-pointer">
             </div>
+            <div class="space-y-1">
+                <label class="text-xs font-semibold text-slate-300">BGMオーディオファイル (任意)</label>
+                <input type="file" id="bgmFile" accept="audio/*" 
+                       class="w-full text-xs text-slate-400 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-purple-600 file:text-white hover:file:bg-purple-700 cursor-pointer">
+            </div>
+        </div>
+
+        <!-- 編集オプション・基本機能 -->
+        <div class="space-y-4 bg-slate-950 p-4 rounded-xl border border-slate-800">
+            <h2 class="text-xs font-bold text-pink-400 tracking-wider uppercase">編集・演出設定</h2>
             
-            <div class="space-y-1">
-                <label class="text-xs font-semibold text-slate-300">② 転送先GPUサーバーURL (Google Colab / ngrok等)</label>
-                <input type="text" id="gpuServerUrl" value="" 
-                       placeholder="https://xxxx-xx-xx.ngrok-free.app/process-video"
-                       class="w-full bg-slate-950 border border-slate-700 rounded-lg p-2.5 text-xs text-slate-200 focus:outline-none focus:border-pink-500">
-                <p class="text-[11px] text-slate-400">※Colab起動時に発行されたURLを入力（自動保存されます）</p>
+            <!-- カット & ジェットカット -->
+            <div class="space-y-2">
+                <div class="flex items-center justify-between">
+                    <span class="text-sm font-medium">ジェットカット（無音スキップ）</span>
+                    <input type="checkbox" id="doJetcut" checked class="w-5 h-5 accent-pink-500 rounded">
+                </div>
+                <div class="grid grid-cols-2 gap-2 pt-1">
+                    <div>
+                        <label class="text-[11px] text-slate-400">開始トリム (秒)</label>
+                        <input type="number" id="startSec" value="0" min="0" class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2 text-xs text-center">
+                    </div>
+                    <div>
+                        <label class="text-[11px] text-slate-400">終了トリム (秒)</label>
+                        <input type="number" id="endSec" value="0" min="0" class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2 text-xs text-center" placeholder="0で全体">
+                    </div>
+                </div>
             </div>
-        </div>
 
-        <!-- 動画ファイル選択 -->
-        <div class="space-y-2">
-            <label class="text-sm font-semibold text-slate-300">動画ファイル（画面録画など）</label>
-            <input type="file" id="videoFile" accept="video/*" 
-                   class="w-full text-sm text-slate-400 file:mr-4 file:py-2.5 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-pink-500 file:text-white hover:file:bg-pink-600 cursor-pointer">
-        </div>
+            <!-- テロップ設定 -->
+            <div class="space-y-2 pt-2 border-t border-slate-800">
+                <div class="flex items-center justify-between">
+                    <span class="text-sm font-medium">AI自動テロップ（けいふぉんと）</span>
+                    <input type="checkbox" id="doSubtitle" checked class="w-5 h-5 accent-pink-500 rounded">
+                </div>
+                <div class="grid grid-cols-2 gap-2 pt-1">
+                    <div>
+                        <label class="text-[11px] text-slate-400">文字カラー</label>
+                        <select id="fontColor" class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2 text-xs">
+                            <option value="pink" selected>ピンク</option>
+                            <option value="white">ホワイト</option>
+                            <option value="yellow">イエロー</option>
+                            <option value="cyan">シアン</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="text-[11px] text-slate-400">テロップ位置</label>
+                        <select id="subPosition" class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2 text-xs">
+                            <option value="bottom" selected>下部</option>
+                            <option value="center">中央</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
 
-        <!-- 編集・テロップオプション -->
-        <div class="space-y-3 bg-slate-900/50 p-4 rounded-xl border border-slate-700/50">
-            <div class="flex items-center justify-between">
-                <span class="text-sm font-medium">ジェットカット（無音自動削除）</span>
-                <input type="checkbox" id="doJetcut" checked class="w-5 h-5 accent-pink-500 rounded">
-            </div>
-            <div class="flex items-center justify-between">
-                <span class="text-sm font-medium">自動テロップ（けいふぉんと）</span>
-                <input type="checkbox" id="doSubtitle" checked class="w-5 h-5 accent-pink-500 rounded">
-            </div>
-            <div class="flex items-center justify-between pt-2 border-t border-slate-800">
-                <span class="text-sm font-medium">テロップ文字色</span>
-                <select id="fontColor" class="bg-slate-950 border border-slate-700 rounded-lg px-3 py-1.5 text-xs text-slate-200">
-                    <option value="pink" selected>ピンク（黒縁）</option>
-                    <option value="white">ホワイト（黒縁）</option>
-                    <option value="yellow">イエロー（黒縁）</option>
-                </select>
+            <!-- BGMミックス設定 -->
+            <div class="space-y-2 pt-2 border-t border-slate-800">
+                <span class="text-sm font-medium">BGM 音量バランス</span>
+                <input type="range" id="bgmVolume" min="0" max="1" step="0.1" value="0.3" class="w-full accent-purple-500">
+                <div class="flex justify-between text-[10px] text-slate-500">
+                    <span>消音 (0%)</span>
+                    <span>標準 (30%)</span>
+                    <span>最大 (100%)</span>
+                </div>
             </div>
         </div>
 
         <!-- 実行ボタン -->
-        <button onclick="routeAndProcess()" id="submitBtn" 
-                class="w-full bg-pink-500 hover:bg-pink-600 text-white font-bold py-3.5 rounded-xl transition duration-200 shadow-lg shadow-pink-500/20">
-            ルーター経由で動画を作成する
+        <button onclick="processVideo()" id="submitBtn" 
+                class="w-full bg-gradient-to-r from-pink-500 to-purple-600 hover:opacity-90 text-white font-bold py-3.5 rounded-xl transition duration-200 shadow-lg shadow-pink-500/20">
+            動画を生成・書き出しする
         </button>
 
-        <!-- 処理中ステータス -->
-        <div id="status" class="hidden space-y-2 text-center bg-slate-900/80 p-3 rounded-lg">
-            <div class="animate-spin inline-block w-5 h-5 border-2 border-pink-400 border-t-transparent rounded-full"></div>
-            <p class="text-xs text-slate-300" id="statusText">Cloudflareルーター経由でGPUサーバーへ送信中...</p>
+        <!-- ステータス -->
+        <div id="status" class="hidden space-y-2 text-center bg-slate-950 p-4 rounded-xl border border-slate-800">
+            <div class="animate-spin inline-block w-6 h-6 border-2 border-pink-400 border-t-transparent rounded-full"></div>
+            <p class="text-xs text-slate-300" id="statusText">サーバーで動画をレンダリング中...</p>
         </div>
 
-        <!-- 結果表示・プレビュー・ダウンロード -->
-        <div id="resultContainer" class="hidden space-y-4 pt-4 border-t border-slate-700">
-            <p class="text-sm font-semibold text-green-400 text-center">処理が完了しました！</p>
-            <video id="previewVideo" controls class="w-full rounded-lg bg-black max-h-80"></video>
-            <a id="downloadLink" href="#" download="output_clipped.mp4" 
+        <!-- プレビュー＆ダウンロード -->
+        <div id="resultContainer" class="hidden space-y-4 pt-4 border-t border-slate-800">
+            <p class="text-sm font-semibold text-green-400 text-center">書き出しが完了しました！</p>
+            <video id="previewVideo" controls class="w-full rounded-xl bg-black max-h-80 object-contain"></video>
+            <a id="downloadLink" href="#" download="edited_clip.mp4" 
                class="block text-center bg-green-600 hover:bg-green-700 text-white font-bold py-3 rounded-xl transition duration-200">
-                完成動画を保存（ダウンロード）
+                動画を保存する
             </a>
         </div>
     </div>
 
     <script>
-        // ページ読み込み時に前回のURL設定を復元
         window.addEventListener('DOMContentLoaded', () => {
-            const savedRouter = localStorage.getItem('cf_router_url');
-            const savedGpu = localStorage.getItem('gpu_server_url');
-            if (savedRouter) document.getElementById('routerUrl').value = savedRouter;
+            const savedGpu = localStorage.getItem('pro_gpu_url');
             if (savedGpu) document.getElementById('gpuServerUrl').value = savedGpu;
         });
 
-        async function routeAndProcess() {
-            const fileInput = document.getElementById('videoFile');
-            const routerUrl = document.getElementById('routerUrl').value.trim();
-            const gpuServerUrl = document.getElementById('gpuServerUrl').value.trim();
+        async function processVideo() {
+            const gpuUrl = document.getElementById('gpuServerUrl').value.trim();
+            const videoFile = document.getElementById('videoFile').files[0];
+            const bgmFile = document.getElementById('bgmFile').files[0];
+            
             const doJetcut = document.getElementById('doJetcut').checked;
+            const startSec = document.getElementById('startSec').value;
+            const endSec = document.getElementById('endSec').value;
             const doSubtitle = document.getElementById('doSubtitle').checked;
             const fontColor = document.getElementById('fontColor').value;
+            const subPosition = document.getElementById('subPosition').value;
+            const bgmVolume = document.getElementById('bgmVolume').value;
+
+            if (!gpuUrl) {
+                alert('GPUバックエンドサーバーのURLを入力してください。');
+                return;
+            }
+            if (!videoFile) {
+                alert('メイン動画ファイルを選択してください。');
+                return;
+            }
+
+            localStorage.setItem('pro_gpu_url', gpuUrl);
+
+            const formData = new FormData();
+            formData.append('video', videoFile);
+            if (bgmFile) formData.append('bgm', bgmFile);
+            formData.append('do_jetcut', doJetcut);
+            formData.append('start_sec', startSec);
+            formData.append('end_sec', endSec);
+            formData.append('do_subtitle', doSubtitle);
+            formData.append('font_color', fontColor);
+            formData.append('sub_position', subPosition);
+            formData.append('bgm_volume', bgmVolume);
 
             const submitBtn = document.getElementById('submitBtn');
             const statusDiv = document.getElementById('status');
@@ -105,47 +166,22 @@
             const previewVideo = document.getElementById('previewVideo');
             const downloadLink = document.getElementById('downloadLink');
 
-            if (!routerUrl || !gpuServerUrl) {
-                alert('ルーターURLと転送先GPUサーバーURLの両方を入力してください。');
-                return;
-            }
-            if (fileInput.files.length === 0) {
-                alert('動画ファイルを選択してください。');
-                return;
-            }
-
-            // 入力されたURLをブラウザに保存
-            localStorage.setItem('cf_router_url', routerUrl);
-            localStorage.setItem('gpu_server_url', gpuServerUrl);
-
-            const formData = new FormData();
-            formData.append('file', fileInput.files[0]);
-            formData.append('do_jetcut', doJetcut);
-            formData.append('do_subtitle', doSubtitle);
-            formData.append('font_color', fontColor);
-
             submitBtn.disabled = true;
             submitBtn.classList.add('opacity-50');
             statusDiv.classList.remove('hidden');
             resultContainer.classList.add('hidden');
-            statusText.textContent = 'ルーター経由でGPUサーバーへ動画データを転送中...';
+            statusText.textContent = '動画ファイルをサーバーへアップロード中...';
 
             try {
-                // Cloudflare Workersのルーターにリクエストを送信し、カスタムヘッダーで転送先GPUを指定
-                const response = await fetch(routerUrl, {
+                const response = await fetch(gpuUrl, {
                     method: 'POST',
-                    headers: {
-                        'X-Target-GPU-URL': gpuServerUrl
-                    },
+                    headers: { 'ngrok-skip-browser-warning': 'true' },
                     body: formData
                 });
 
-                if (!response.ok) {
-                    const errText = await response.text();
-                    throw new Error(`サーバーエラー (${response.status}): ${errText}`);
-                }
+                if (!response.ok) throw new Error('動画の処理中にエラーが発生しました。');
 
-                statusText.textContent = '完成動画を受信中...';
+                statusText.textContent = '書き出された動画を受信中...';
                 const blob = await response.blob();
                 const videoUrl = URL.createObjectURL(blob);
                 
@@ -153,7 +189,7 @@
                 downloadLink.href = videoUrl;
                 resultContainer.classList.remove('hidden');
             } catch (error) {
-                alert('エラーが発生しました:\n' + error.message);
+                alert('エラー: ' + error.message);
             } finally {
                 submitBtn.disabled = false;
                 submitBtn.classList.remove('opacity-50');
