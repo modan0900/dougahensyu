@@ -1,2439 +1,1104 @@
 <!DOCTYPE html>
-<html lang="ja" class="dark">
+<html lang="ja">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Premiere Clipper Pro - Web Non-Linear Video Editor</title>
-    <!-- Tailwind CSS -->
-    <script src="https://cdn.tailwindcss.com"></script>
-    <!-- Google Fonts: Inter & Rounded Mplus 1c (けいふぉんと風ポップ太字フォントとして活用) -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=M+PLUS+Rounded+1c:wght@800;900&family=Noto+Sans+JP:wght@400;500;700;900&display=swap" rel="stylesheet">
-    <!-- FontAwesome Icons -->
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-
-    <script>
-        tailwind.config = {
-            darkMode: 'class',
-            theme: {
-                extend: {
-                    colors: {
-                        pr: {
-                            bg: '#121214',
-                            panel: '#1a1a1e',
-                            header: '#232329',
-                            border: '#32323a',
-                            hover: '#2c2c34',
-                            blue: '#2d8ceb',
-                            blueDark: '#1b5e9e',
-                            video: '#295785',
-                            videoSel: '#3d7ab8',
-                            audio: '#1f6e43',
-                            audioWave: '#36c275',
-                            bgm: '#6b2c70',
-                            bgmWave: '#c45bcc',
-                            sub: '#b83d6e',
-                            subSel: '#ff4d88'
-                        }
-                    },
-                    fontFamily: {
-                        sans: ['Inter', 'Noto Sans JP', 'sans-serif'],
-                        mono: ['JetBrains Mono', 'monospace'],
-                        keifont: ['"M PLUS Rounded 1c"', '"Hiragino Maru Gothic ProN"', 'sans-serif']
-                    }
-                }
-            }
-        }
-    </script>
-
-    <style>
-        * {
-            box-sizing: border-box;
-            user-select: none;
-        }
-        body {
-            background-color: #121214;
-            color: #d4d4d8;
-            font-family: 'Inter', 'Noto Sans JP', sans-serif;
-            overflow: hidden;
-        }
-        /* Custom Premiere Scrollbars */
-        ::-webkit-scrollbar {
-            width: 8px;
-            height: 8px;
-        }
-        ::-webkit-scrollbar-track {
-            background: #16161a;
-        }
-        ::-webkit-scrollbar-thumb {
-            background: #383842;
-            border-radius: 4px;
-        }
-        ::-webkit-scrollbar-thumb:hover {
-            background: #4e4e5c;
-        }
-        /* Range sliders Premiere style */
-        input[type="range"] {
-            -webkit-appearance: none;
-            background: #2c2c34;
-            height: 4px;
-            border-radius: 2px;
-        }
-        input[type="range"]::-webkit-slider-thumb {
-            -webkit-appearance: none;
-            width: 12px;
-            height: 12px;
-            border-radius: 50%;
-            background: #2d8ceb;
-            cursor: pointer;
-            border: 1px solid #fff;
-        }
-        .timeline-grid-bg {
-            background-size: 50px 100%;
-            background-image: linear-gradient(to right, rgba(255,255,255,0.03) 1px, transparent 1px);
-        }
-        .clip-selected {
-            outline: 2px solid #ffffff !important;
-            outline-offset: -2px;
-            z-index: 10;
-        }
-        .razor-cursor, .razor-cursor * {
-            cursor: crosshair !important;
-        }
-        .resize-handle-l {
-            position: absolute;
-            left: 0;
-            top: 0;
-            bottom: 0;
-            width: 7px;
-            cursor: ew-resize;
-            background: rgba(255,255,255,0.18);
-            z-index: 15;
-        }
-        .resize-handle-r {
-            position: absolute;
-            right: 0;
-            top: 0;
-            bottom: 0;
-            width: 7px;
-            cursor: ew-resize;
-            background: rgba(255,255,255,0.18);
-            z-index: 15;
-        }
-        .resize-handle-l:hover, .resize-handle-r:hover {
-            background: #facc15;
-        }
-    </style>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pro Video Clipper NLE - Google Drive 長尺切り抜き対応版</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #121214; }
+    ::-webkit-scrollbar-thumb { background: #323238; border-radius: 3px; }
+    ::-webkit-scrollbar-thumb:hover { background: #4a4a52; }
+    body {
+      background-color: #0e0e10;
+      color: #d4d4d8;
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif;
+      user-select: none;
+    }
+    .panel-bg { background-color: #18181b; border-color: #27272a; }
+    .panel-header { background-color: #1f1f23; border-bottom: 1px solid #27272a; }
+    .keifont-preview {
+      font-family: "Hiragino Maru Gothic ProN", "Rounded Mplus 1c", "Yu Gothic", sans-serif;
+      font-weight: 900;
+      letter-spacing: 0.04em;
+      text-shadow:
+        -2px -2px 0 #000, 2px -2px 0 #000, -2px 2px 0 #000, 2px 2px 0 #000,
+        0px -3px 0 #000, 0px 3px 0 #000, -3px 0px 0 #000, 3px 0px 0 #000,
+        0px 4px 6px rgba(0,0,0,0.85);
+    }
+    .waveform-bg {
+      background-image: repeating-linear-gradient(
+        90deg,
+        rgba(255,255,255,0.22) 0px,
+        rgba(255,255,255,0.22) 2px,
+        transparent 2px,
+        transparent 5px
+      );
+    }
+  </style>
 </head>
-<body class="h-screen w-screen flex flex-col select-none">
+<body class="h-screen flex flex-col overflow-hidden text-xs">
 
-    <!-- ==================== TOP APPLICATION HEADER ==================== -->
-    <header class="h-11 bg-pr-header border-b border-pr-border flex items-center justify-between px-3 shrink-0">
-        <!-- Left: Logo & Workspace Tabs -->
-        <div class="flex items-center space-x-4">
-            <div class="flex items-center space-x-2">
-                <div class="w-7 h-7 rounded bg-[#00005b] border border-[#9999ff]/40 flex items-center justify-center text-[#9999ff] font-bold text-xs shadow">
-                    Pr
-                </div>
-                <span class="font-bold text-sm tracking-tight text-zinc-100">Premiere Clipper <span class="text-xs font-normal text-pr-blue">Pro</span></span>
+  <!-- トップメニューバー (Premiere Pro風) -->
+  <header class="h-9 bg-[#141416] border-b border-[#27272a] flex items-center justify-between px-3 shrink-0">
+    <div class="flex items-center space-x-3">
+      <div class="flex items-center space-x-1.5">
+        <span class="bg-[#2e2048] text-[#b48eff] border border-[#5b3d99] font-extrabold px-1.5 py-0.5 rounded text-[11px]">Pr</span>
+        <span class="font-bold text-zinc-200 tracking-tight">Clipper NLE</span>
+        <span class="text-[10px] bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 px-1.5 py-0.5 rounded">Drive長尺対応 (JSON軽量送信)</span>
+      </div>
+      <div class="hidden md:flex items-center space-x-1 text-zinc-400">
+        <button onclick="openDriveModal()" class="px-2 py-1 hover:bg-zinc-800 rounded text-zinc-200 flex items-center gap-1">
+          <span>📁 Googleドライブ動画指定</span>
+        </button>
+        <button onclick="document.getElementById('localProxyInput').click()" class="px-2 py-1 hover:bg-zinc-800 rounded">
+          プレビュー用ローカル動画読込
+        </button>
+        <button onclick="document.getElementById('bgmInput').click()" class="px-2 py-1 hover:bg-zinc-800 rounded">
+          BGM読込
+        </button>
+      </div>
+    </div>
+
+    <div class="flex items-center space-x-2">
+      <button onclick="toggleServerModal()" class="px-2.5 py-1 bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 rounded text-zinc-200 flex items-center gap-1.5">
+        <span id="serverDot" class="w-2 h-2 rounded-full bg-amber-400"></span>
+        <span>サーバー設定</span>
+      </button>
+      <button onclick="exportViaColabDrive()" id="exportBtn" class="px-3 py-1 bg-pink-600 hover:bg-pink-500 text-white font-bold rounded shadow flex items-center gap-1.5">
+        <span>🚀 Drive動画から高速書き出し</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- 隠しファイル入力（ブラウザ軽量プレビュー用） -->
+  <input type="file" id="localProxyInput" accept="video/*" class="hidden" onchange="handleLocalPreviewVideo(event)" />
+  <input type="file" id="bgmInput" accept="audio/*" class="hidden" onchange="handleBgmFile(event)" />
+
+  <!-- 上段 3ペインエリア (Project / Program Monitor / Inspector) -->
+  <div class="flex-1 flex min-h-0 border-b border-[#27272a]">
+
+    <!-- 左ペイン: Project Bin (Googleドライブ素材管理) -->
+    <aside class="w-64 lg:w-72 panel-bg border-r flex flex-col shrink-0">
+      <div class="panel-header h-7 px-2.5 flex items-center justify-between">
+        <span class="font-semibold text-zinc-300">Project: Drive_Clip_Seq</span>
+        <button onclick="openDriveModal()" class="text-[11px] text-pink-400 hover:text-pink-300">+ Drive指定</button>
+      </div>
+
+      <div class="p-2 flex-1 overflow-y-auto space-y-3">
+        <!-- 001 DRIVE SOURCE -->
+        <div>
+          <div class="text-[11px] font-bold text-zinc-400 mb-1 flex items-center justify-between">
+            <span>📂 001 GOOGLE DRIVE SOURCE</span>
+          </div>
+          <div class="bg-[#121214] border border-zinc-800 rounded p-2 space-y-1.5">
+            <div class="text-[10px] text-zinc-500">Colab側で読み込む元動画パス:</div>
+            <div id="drivePathDisplay" class="text-[11px] font-mono text-emerald-400 break-all bg-zinc-950 p-1.5 rounded border border-zinc-800">
+              /content/drive/MyDrive/archive.mp4
             </div>
-
-            <!-- Workspace Modes -->
-            <nav class="hidden md:flex items-center bg-pr-bg rounded p-0.5 border border-pr-border text-xs">
-                <button onclick="document.getElementById('videoUploadInput').click()" class="px-3 py-1 rounded text-zinc-400 hover:text-white transition">
-                    Import
-                </button>
-                <button class="px-3 py-1 rounded bg-pr-header text-pr-blue font-semibold border border-pr-border/60 shadow-sm">
-                    Edit
-                </button>
-                <button onclick="openExportModal()" class="px-3 py-1 rounded text-zinc-400 hover:text-white transition">
-                    Export
-                </button>
-            </nav>
-
-            <!-- Project Name -->
-            <div class="hidden lg:flex items-center space-x-2 text-xs text-zinc-400 pl-2 border-l border-pr-border">
-                <i class="fa-solid fa-film text-zinc-500"></i>
-                <span id="projectTitleDisplay">CutDown_Sequence_v1.prproj</span>
+            <div class="flex items-center justify-between pt-1">
+              <span class="text-[10px] text-zinc-400">元動画の総尺 (秒):</span>
+              <input type="number" id="sourceTotalSec" value="14400" min="1" onchange="updateTotalDurationFromInput()"
+                     class="w-24 bg-zinc-900 border border-zinc-700 rounded px-1.5 py-0.5 text-right font-mono text-zinc-200" />
             </div>
+            <div class="text-[10px] text-zinc-500 text-right" id="formattedTotalTime">(04:00:00)</div>
+            <button onclick="openDriveModal()" class="w-full py-1 bg-zinc-800 hover:bg-zinc-700 rounded text-[11px] text-zinc-200">
+              パス・長さを変更
+            </button>
+          </div>
         </div>
 
-        <!-- Center: Sequence Aspect Ratio Toggle -->
+        <!-- 002 PREVIEW PROXY (任意) -->
+        <div>
+          <div class="text-[11px] font-bold text-zinc-400 mb-1">🎞️ 002 PREVIEW VIDEO (任意)</div>
+          <div class="bg-[#121214] border border-zinc-800 rounded p-2 space-y-1.5">
+            <p class="text-[10px] text-zinc-400 leading-relaxed">
+              手元に同じ動画がある場合は選択すると映像を見ながら編集できます（サーバーへは送信されず爆速です）。
+            </p>
+            <button onclick="document.getElementById('localProxyInput').click()" class="w-full py-1 bg-zinc-800 hover:bg-zinc-700 rounded text-[11px] text-zinc-200">
+              プレビュー用ファイルを選択
+            </button>
+            <div id="proxyFileName" class="text-[10px] text-zinc-500 truncate">未選択（タイムコードモード）</div>
+          </div>
+        </div>
+
+        <!-- 003 AUDIO / BGM -->
+        <div>
+          <div class="text-[11px] font-bold text-zinc-400 mb-1">🎵 003 AUDIO / BGM</div>
+          <div class="bg-[#121214] border border-zinc-800 rounded p-2 space-y-1.5">
+            <div class="text-[10px] text-zinc-500">Googleドライブ内のBGMパス (任意):</div>
+            <input type="text" id="driveBgmPath" placeholder="/content/drive/MyDrive/bgm.mp3"
+                   class="w-full bg-zinc-950 border border-zinc-800 rounded px-2 py-1 text-[11px] font-mono text-zinc-200" />
+            <button onclick="document.getElementById('bgmInput').click()" class="w-full py-1 bg-zinc-800 hover:bg-zinc-700 rounded text-[11px] text-zinc-300">
+              プレビュー用BGMを選択 (任意)
+            </button>
+          </div>
+        </div>
+
+        <!-- 004 SUBTITLES LIST -->
+        <div>
+          <div class="text-[11px] font-bold text-zinc-400 mb-1 flex items-center justify-between">
+            <span>💬 004 SUBTITLES (<span id="subCount">0</span>)</span>
+            <button onclick="addSubtitleAtCurrentTime()" class="text-pink-400 hover:text-pink-300 text-[11px]">+ 追加</button>
+          </div>
+          <div id="binSubList" class="space-y-1 max-h-36 overflow-y-auto"></div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- 中央ペイン: Program Monitor (プレビュー画面) -->
+    <main class="flex-1 bg-[#101012] flex flex-col min-w-0">
+      <div class="panel-header h-7 px-3 flex items-center justify-between">
         <div class="flex items-center space-x-2">
-            <div class="flex items-center bg-pr-bg rounded border border-pr-border p-0.5 text-xs">
-                <button id="aspect916Btn" onclick="setAspectRatio('9:16')" class="px-2.5 py-1 rounded bg-pr-blue text-white font-medium flex items-center space-x-1 transition">
-                    <i class="fa-solid fa-mobile-screen"></i>
-                    <span>9:16 ショート縦型</span>
-                </button>
-                <button id="aspect169Btn" onclick="setAspectRatio('16:9')" class="px-2.5 py-1 rounded text-zinc-400 hover:text-white flex items-center space-x-1 transition">
-                    <i class="fa-solid fa-desktop"></i>
-                    <span>16:9 横型</span>
-                </button>
-            </div>
+          <span class="font-semibold text-zinc-300">Program: Cut_Sequence</span>
+          <span class="text-[10px] text-zinc-500">| 抽出合計: <span id="activeClipDuration" class="text-pink-400 font-mono">00:00</span></span>
         </div>
+        <div class="flex items-center space-x-1.5">
+          <button onclick="setAspectRatio('9:16')" id="btnRatio916" class="px-2 py-0.5 rounded text-[10px] font-bold bg-pink-600 text-white">9:16 縦型</button>
+          <button onclick="setAspectRatio('16:9')" id="btnRatio169" class="px-2 py-0.5 rounded text-[10px] font-bold bg-zinc-800 text-zinc-400">16:9 横型</button>
+        </div>
+      </div>
 
-        <!-- Right: Actions (Demo Load, Colab Settings, Code/Download, Export) -->
+      <!-- 映像キャンバスエリア -->
+      <div class="flex-1 flex items-center justify-center p-3 overflow-hidden relative bg-[#0a0a0c]">
+        <div id="monitorFrame" class="relative bg-black border border-zinc-800 shadow-2xl overflow-hidden flex items-center justify-center"
+             style="aspect-ratio: 9 / 16; height: 100%; max-height: 100%;">
+          <video id="previewVideo" class="w-full h-full object-cover hidden" playsinline></video>
+          <audio id="previewBgm" loop></audio>
+
+          <!-- ローカル動画未選択時のタイムコードモニター表示 -->
+          <div id="noVideoPlaceholder" class="text-center p-4 space-y-2">
+            <div class="text-zinc-500 text-xs font-mono">GOOGLE DRIVE LINKED MODE</div>
+            <div id="bigTimecode" class="text-2xl font-mono font-bold text-zinc-200 tracking-wider">00:00:00</div>
+            <p class="text-[10px] text-zinc-500">下のタイムラインで切り抜き区間とテロップを指定できます。<br>映像を見ながら編集したい場合は左の「プレビュー用ファイル」を選択してください。</p>
+          </div>
+
+          <!-- リアルタイムテロップオーバーレイ -->
+          <div id="subtitleOverlay"
+               class="absolute left-3 right-3 text-center pointer-events-none keifont-preview leading-snug break-words"
+               style="bottom: 14%; font-size: 22px; color: #ff69b4;">
+          </div>
+        </div>
+      </div>
+
+      <!-- 再生コントロールバー -->
+      <div class="h-11 bg-[#18181b] border-t border-[#27272a] px-4 flex items-center justify-between shrink-0">
+        <div class="font-mono text-sm font-bold text-blue-400" id="currentTimeDisplay">00:00:00.0</div>
+
         <div class="flex items-center space-x-2">
-            <button onclick="loadDemoSampleProject()" class="px-2.5 py-1.5 rounded bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border border-zinc-700 text-xs flex items-center space-x-1.5 transition" title="動画ファイルがなくてもすぐ試せるデモプロジェクトを読み込みます">
-                <i class="fa-solid fa-wand-magic-sparkles text-amber-400"></i>
-                <span>サンプル読込</span>
-            </button>
-
-            <button onclick="openServerModal()" class="px-2.5 py-1.5 rounded bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border border-zinc-700 text-xs flex items-center space-x-1.5 transition">
-                <i class="fa-solid fa-cloud text-pr-blue"></i>
-                <span class="hidden sm:inline">サーバー設定</span>
-                <span id="serverStatusDot" class="w-2 h-2 rounded-full bg-emerald-400"></span>
-            </button>
-
-            <button onclick="openCodeModal()" class="px-2.5 py-1.5 rounded bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border border-zinc-700 text-xs flex items-center space-x-1.5 transition" title="このHTMLのダウンロードとColab側のPythonコード取得">
-                <i class="fa-solid fa-code text-pink-400"></i>
-                <span class="hidden sm:inline">HTML保存 / Colabコード</span>
-            </button>
-
-            <button onclick="openExportModal()" class="px-3.5 py-1.5 rounded bg-pr-blue hover:bg-blue-500 text-white font-semibold text-xs flex items-center space-x-1.5 shadow transition">
-                <i class="fa-solid fa-share-from-square"></i>
-                <span>書き出し (Export)</span>
-            </button>
+          <button onclick="stepTime(-5)" class="px-2 py-1 bg-zinc-800 hover:bg-zinc-700 rounded text-zinc-300" title="5秒戻る">-5s</button>
+          <button onclick="stepTime(-1/30)" class="px-2 py-1 bg-zinc-800 hover:bg-zinc-700 rounded text-zinc-300" title="1フレーム戻る">&lt;|</button>
+          <button onclick="togglePlay()" id="playBtn" class="px-4 py-1 bg-zinc-200 hover:bg-white text-black font-bold rounded">▶ 再生</button>
+          <button onclick="stepTime(1/30)" class="px-2 py-1 bg-zinc-800 hover:bg-zinc-700 rounded text-zinc-300" title="1フレーム進む">|&gt;</button>
+          <button onclick="stepTime(5)" class="px-2 py-1 bg-zinc-800 hover:bg-zinc-700 rounded text-zinc-300" title="5秒進む">+5s</button>
         </div>
-    </header>
 
-    <!-- ==================== UPPER 3-PANE WORKSPACE ==================== -->
-    <div class="flex-1 flex min-h-0 border-b border-pr-border overflow-hidden">
+        <div class="flex items-center space-x-1.5">
+          <button onclick="markInPoint()" class="px-2 py-1 bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 rounded text-[11px] text-emerald-400 font-mono" title="現在位置から切り抜き区間を追加 (I)">{ IN点追加</button>
+          <button onclick="markOutPoint()" class="px-2 py-1 bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 rounded text-[11px] text-amber-400 font-mono" title="現在位置で末尾を確定 (O)">OUT点確定 }</button>
+        </div>
+      </div>
+    </main>
 
-        <!-- 1. LEFT PANE: PROJECT MEDIA BIN -->
-        <aside class="w-72 bg-pr-panel border-r border-pr-border flex flex-col shrink-0">
-            <!-- Panel Tab Header -->
-            <div class="h-8 bg-pr-header border-b border-pr-border flex items-center justify-between px-3 text-xs">
-                <div class="flex items-center space-x-2 font-semibold text-zinc-200 border-b-2 border-pr-blue h-full pt-1.5">
-                    <span>Project: CutDown_V1</span>
-                </div>
-                <span id="binItemCount" class="text-[11px] text-zinc-400">3 items</span>
+    <!-- 右ペイン: Inspector (Essential Graphics / Essential Sound) -->
+    <aside class="w-72 lg:w-80 panel-bg border-l flex flex-col shrink-0">
+      <div class="panel-header h-7 px-2 flex items-center space-x-1">
+        <button onclick="switchInspectorTab('graphics')" id="tabGraphics" class="px-2.5 py-1 rounded text-[11px] font-bold bg-zinc-800 text-pink-400">Essential Graphics</button>
+        <button onclick="switchInspectorTab('sound')" id="tabSound" class="px-2.5 py-1 rounded text-[11px] font-bold text-zinc-400 hover:text-zinc-200">Essential Sound</button>
+      </div>
+
+      <!-- タブ1: テロップ編集 (Essential Graphics) -->
+      <div id="panelGraphics" class="p-3 flex-1 overflow-y-auto space-y-3">
+        <div class="flex items-center justify-between">
+          <span class="font-bold text-zinc-300">テロップ編集</span>
+          <button onclick="addSubtitleAtCurrentTime()" class="px-2.5 py-1 bg-pink-600 hover:bg-pink-500 text-white rounded text-[11px] font-bold">
+            + 現在位置にテロップ追加
+          </button>
+        </div>
+
+        <div id="subEditorFields" class="space-y-3 bg-[#121214] p-2.5 rounded border border-zinc-800">
+          <div>
+            <label class="block text-[10px] text-zinc-400 mb-1">テロップテキスト</label>
+            <textarea id="subTextInput" rows="2" oninput="updateSelectedSubtitle()"
+                      placeholder="テロップを選択するか新規追加してください"
+                      class="w-full bg-zinc-950 border border-zinc-700 rounded p-1.5 text-xs text-white focus:outline-none focus:border-pink-500"></textarea>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-[10px] text-zinc-400 mb-1">開始時間 (秒)</label>
+              <input type="number" step="0.1" id="subStartInput" oninput="updateSelectedSubtitle()"
+                     class="w-full bg-zinc-950 border border-zinc-700 rounded p-1.5 font-mono text-zinc-200" />
             </div>
-
-            <!-- Quick Import Toolbar -->
-            <div class="p-2 border-b border-pr-border flex items-center gap-1.5 bg-pr-bg/50">
-                <input type="file" id="videoUploadInput" accept="video/*" class="hidden" onchange="handleVideoFileUpload(event)">
-                <input type="file" id="bgmUploadInput" accept="audio/*" class="hidden" onchange="handleBgmFileUpload(event)">
-
-                <button onclick="document.getElementById('videoUploadInput').click()" class="flex-1 py-1.5 px-2 bg-pr-header hover:bg-pr-hover border border-pr-border rounded text-xs flex items-center justify-center space-x-1.5 text-zinc-200 transition">
-                    <i class="fa-solid fa-file-video text-pr-blue"></i>
-                    <span>動画読込</span>
-                </button>
-                <button onclick="document.getElementById('bgmUploadInput').click()" class="flex-1 py-1.5 px-2 bg-pr-header hover:bg-pr-hover border border-pr-border rounded text-xs flex items-center justify-center space-x-1.5 text-zinc-200 transition">
-                    <i class="fa-solid fa-music text-purple-400"></i>
-                    <span>BGM読込</span>
-                </button>
+            <div>
+              <label class="block text-[10px] text-zinc-400 mb-1">終了時間 (秒)</label>
+              <input type="number" step="0.1" id="subEndInput" oninput="updateSelectedSubtitle()"
+                     class="w-full bg-zinc-950 border border-zinc-700 rounded p-1.5 font-mono text-zinc-200" />
             </div>
+          </div>
 
-            <!-- Folder Tree View -->
-            <div class="flex-1 overflow-y-auto p-2 space-y-2 text-xs">
-                <!-- Folder 001: Video Media -->
-                <div>
-                    <div class="flex items-center space-x-1.5 py-1 px-1.5 text-zinc-300 font-semibold bg-pr-header/60 rounded">
-                        <i class="fa-solid fa-caret-down text-zinc-400"></i>
-                        <i class="fa-solid fa-folder-open text-amber-500"></i>
-                        <span>001 VIDEO MEDIA</span>
-                    </div>
-                    <div id="videoMediaBinList" class="pl-4 pt-1 space-y-1">
-                        <!-- Dynamically populated -->
-                    </div>
-                </div>
-
-                <!-- Folder 002: Audio / BGM -->
-                <div>
-                    <div class="flex items-center justify-between py-1 px-1.5 text-zinc-300 font-semibold bg-pr-header/60 rounded">
-                        <div class="flex items-center space-x-1.5">
-                            <i class="fa-solid fa-caret-down text-zinc-400"></i>
-                            <i class="fa-solid fa-folder-open text-amber-500"></i>
-                            <span>002 AUDIO / BGM</span>
-                        </div>
-                        <button onclick="toggleSynthBgm()" id="synthBgmBadge" class="text-[10px] px-1.5 py-0.5 rounded bg-purple-900/70 text-purple-200 border border-purple-600/50 hover:bg-purple-800">
-                            内蔵BGM: ON
-                        </button>
-                    </div>
-                    <div id="audioMediaBinList" class="pl-4 pt-1 space-y-1">
-                        <!-- Dynamically populated -->
-                    </div>
-                </div>
-
-                <!-- Folder 003: Subtitles / Graphics -->
-                <div>
-                    <div class="flex items-center justify-between py-1 px-1.5 text-zinc-300 font-semibold bg-pr-header/60 rounded">
-                        <div class="flex items-center space-x-1.5">
-                            <i class="fa-solid fa-caret-down text-zinc-400"></i>
-                            <i class="fa-solid fa-folder-open text-amber-500"></i>
-                            <span>003 SUBTITLES (テロップ一覧)</span>
-                        </div>
-                        <button onclick="addSubtitleAtPlayhead()" class="text-[10px] px-1.5 py-0.5 rounded bg-pink-600 hover:bg-pink-500 text-white font-bold">
-                            + 追加
-                        </button>
-                    </div>
-                    <div id="subtitleBinList" class="pl-4 pt-1 space-y-1">
-                        <!-- Dynamically populated -->
-                    </div>
-                </div>
+          <div>
+            <label class="block text-[10px] text-zinc-400 mb-1">カラープリセット（けいふぉんと・黒縁）</label>
+            <div class="grid grid-cols-4 gap-1.5">
+              <button onclick="setSubColor('#ff69b4')" class="py-1 rounded bg-zinc-900 border border-pink-500 text-[#ff69b4] font-bold">ピンク</button>
+              <button onclick="setSubColor('#fde047')" class="py-1 rounded bg-zinc-900 border border-zinc-700 text-[#fde047] font-bold">イエロー</button>
+              <button onclick="setSubColor('#ffffff')" class="py-1 rounded bg-zinc-900 border border-zinc-700 text-white font-bold">ホワイト</button>
+              <button onclick="setSubColor('#38bdf8')" class="py-1 rounded bg-zinc-900 border border-zinc-700 text-[#38bdf8] font-bold">シアン</button>
             </div>
+          </div>
 
-            <!-- Bottom Status Info -->
-            <div class="h-7 bg-pr-header border-t border-pr-border px-2.5 flex items-center justify-between text-[11px] text-zinc-400">
-                <span id="sourceResolutionInfo">1080x1920 (29.97fps)</span>
-                <span id="activeClipCountInfo">V1: 3 clips</span>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-[10px] text-zinc-400 mb-1">文字サイズ: <span id="subSizeVal">42</span>px</label>
+              <input type="range" id="subSizeInput" min="24" max="72" value="42" oninput="updateSelectedSubtitle()" class="w-full accent-pink-500" />
             </div>
-        </aside>
-
-        <!-- 2. CENTER PANE: PROGRAM MONITOR (PREVIEW CANVAS) -->
-        <main class="flex-1 bg-pr-bg flex flex-col min-w-0">
-            <!-- Panel Header -->
-            <div class="h-8 bg-pr-header border-b border-pr-border flex items-center justify-between px-3 text-xs shrink-0">
-                <div class="flex items-center space-x-3">
-                    <span class="text-zinc-500">Source: <span id="monitorSourceLabel" class="text-zinc-300">Demo_Clip.mp4</span></span>
-                    <span class="text-zinc-600">|</span>
-                    <span class="font-semibold text-pr-blue border-b-2 border-pr-blue py-1.5">Program: CutDown_Sequence</span>
-                </div>
-                <div class="flex items-center space-x-2 text-[11px] text-zinc-400">
-                    <span>Zoom: Fit</span>
-                    <span class="px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-300 font-mono" id="aspectBadgeMonitor">9:16</span>
-                </div>
+            <div>
+              <label class="block text-[10px] text-zinc-400 mb-1">下からの位置: <span id="subPosVal">14</span>%</label>
+              <input type="range" id="subPosInput" min="5" max="80" value="14" oninput="updateSelectedSubtitle()" class="w-full accent-pink-500" />
             </div>
+          </div>
 
-            <!-- Canvas Viewport Container -->
-            <div class="flex-1 relative flex items-center justify-center bg-[#0c0c0e] p-3 overflow-hidden">
-                <!-- Hidden actual HTML5 video element for decoding frames -->
-                <video id="hiddenSourceVideo" class="hidden" playsinline crossorigin="anonymous"></video>
-                <audio id="hiddenBgmAudio" class="hidden" loop crossorigin="anonymous"></audio>
+          <button onclick="deleteSelectedSubtitle()" class="w-full py-1 bg-red-950/60 hover:bg-red-900/60 border border-red-800/50 text-red-300 rounded text-[11px]">
+            選択中のテロップを削除
+          </button>
+        </div>
 
-                <!-- Preview Canvas -->
-                <div id="canvasWrapper" class="relative shadow-2xl border border-zinc-800 bg-black flex items-center justify-center overflow-hidden" style="aspect-ratio: 9/16; height: 100%; max-height: 100%;">
-                    <canvas id="programCanvas" width="1080" height="1920" class="w-full h-full object-contain"></canvas>
-                </div>
+        <!-- 自動処理オプション -->
+        <div class="bg-[#121214] p-2.5 rounded border border-zinc-800 space-y-2">
+          <div class="font-bold text-zinc-300 text-[11px]">Colab AIアシスト書き出し設定</div>
+          <label class="flex items-center justify-between cursor-pointer">
+            <span class="text-zinc-400">ジェットカット（無音自動削除）</span>
+            <input type="checkbox" id="optJetcut" class="accent-pink-500 w-4 h-4" />
+          </label>
+          <label class="flex items-center justify-between cursor-pointer">
+            <span class="text-zinc-400">未入力区間をWhisperで自動文字起こし</span>
+            <input type="checkbox" id="optAutoWhisper" class="accent-pink-500 w-4 h-4" />
+          </label>
+        </div>
+      </div>
+
+      <!-- タブ2: 音声・BGM調整 (Essential Sound) -->
+      <div id="panelSound" class="p-3 flex-1 overflow-y-auto space-y-3 hidden">
+        <div class="font-bold text-zinc-300">オーディオミキサー</div>
+        <div class="bg-[#121214] p-2.5 rounded border border-zinc-800 space-y-2">
+          <div class="flex justify-between">
+            <span class="text-zinc-300 font-semibold">A1: メイン音声音量</span>
+            <span id="mainVolVal" class="font-mono text-emerald-400">100%</span>
+          </div>
+          <input type="range" id="mainVolInput" min="0" max="200" value="100" oninput="updateAudioSettings()" class="w-full accent-emerald-500" />
+        </div>
+
+        <div class="bg-[#121214] p-2.5 rounded border border-zinc-800 space-y-2">
+          <div class="flex justify-between">
+            <span class="text-zinc-300 font-semibold">A2: BGM 音量バランス</span>
+            <span id="bgmVolVal" class="font-mono text-purple-400">25%</span>
+          </div>
+          <input type="range" id="bgmVolInput" min="0" max="100" value="25" oninput="updateAudioSettings()" class="w-full accent-purple-500" />
+
+          <div class="grid grid-cols-2 gap-2 pt-1">
+            <div>
+              <label class="block text-[10px] text-zinc-400">フェードイン (秒)</label>
+              <input type="number" id="bgmFadeIn" value="1.5" step="0.5" min="0" class="w-full bg-zinc-950 border border-zinc-700 rounded p-1 font-mono" />
             </div>
-
-            <!-- Program Monitor Transport Bar -->
-            <div class="h-12 bg-pr-panel border-t border-pr-border px-4 flex items-center justify-between shrink-0">
-                <!-- Left: Current Playhead Timecode -->
-                <div class="flex items-center space-x-3">
-                    <div id="currentTimecodeDisplay" class="font-mono text-base font-bold text-pr-blue tracking-wider bg-pr-bg px-2.5 py-1 rounded border border-pr-border">
-                        00:00:00:00
-                    </div>
-                    <button onclick="AutoJetCutSilence()" class="px-2 py-1 rounded bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-[11px] text-amber-300 flex items-center space-x-1 transition" title="無音や不要な間を自動で分割・カットします">
-                        <i class="fa-solid fa-bolt"></i>
-                        <span>自動ジェットカット分割</span>
-                    </button>
-                </div>
-
-                <!-- Center: Playback & Quick Edit Controls -->
-                <div class="flex items-center space-x-1.5">
-                    <button onclick="seekToTime(0)" class="w-8 h-8 rounded hover:bg-pr-hover text-zinc-300 flex items-center justify-center transition" title="先頭へ移動 (Home)">
-                        <i class="fa-solid fa-backward-step"></i>
-                    </button>
-                    <button onclick="stepFrame(-1/30)" class="w-8 h-8 rounded hover:bg-pr-hover text-zinc-300 flex items-center justify-center transition" title="1フレーム戻る (←)">
-                        <i class="fa-solid fa-chevron-left"></i>
-                    </button>
-                    <button id="playPauseBtn" onclick="togglePlayPause()" class="w-10 h-8 rounded bg-pr-blue hover:bg-blue-500 text-white flex items-center justify-center shadow transition" title="再生 / 一時停止 (Space)">
-                        <i id="playPauseIcon" class="fa-solid fa-play"></i>
-                    </button>
-                    <button onclick="stepFrame(1/30)" class="w-8 h-8 rounded hover:bg-pr-hover text-zinc-300 flex items-center justify-center transition" title="1フレーム進む (→)">
-                        <i class="fa-solid fa-chevron-right"></i>
-                    </button>
-                    <button onclick="seekToTime(getSequenceDuration())" class="w-8 h-8 rounded hover:bg-pr-hover text-zinc-300 flex items-center justify-center transition" title="末尾へ移動">
-                        <i class="fa-solid fa-forward-step"></i>
-                    </button>
-
-                    <div class="h-5 w-px bg-pr-border mx-1.5"></div>
-
-                    <!-- Manual Cut / Split Button -->
-                    <button onclick="splitClipAtPlayhead()" class="px-2.5 h-8 rounded bg-zinc-800 hover:bg-zinc-700 border border-zinc-600 text-xs font-semibold text-zinc-100 flex items-center space-x-1.5 transition" title="再生ヘッドの位置で動画クリップを分割・カット (ショートカット: C)">
-                        <i class="fa-solid fa-scissors text-amber-400"></i>
-                        <span>分割カット [C]</span>
-                    </button>
-
-                    <!-- Delete Selected Clip Button -->
-                    <button onclick="deleteSelectedItem()" class="px-2.5 h-8 rounded bg-zinc-800 hover:bg-red-900/60 border border-zinc-700 hover:border-red-600 text-xs text-zinc-200 flex items-center space-x-1 transition" title="選択中のクリップまたはテロップを削除して詰める (Delete)">
-                        <i class="fa-solid fa-trash-can text-red-400"></i>
-                        <span>削除</span>
-                    </button>
-
-                    <!-- Add Subtitle at Playhead -->
-                    <button onclick="addSubtitleAtPlayhead()" class="px-2.5 h-8 rounded bg-pink-600/90 hover:bg-pink-500 text-xs font-semibold text-white flex items-center space-x-1.5 transition" title="現在の再生ヘッド位置にテロップを追加">
-                        <i class="fa-solid fa-font"></i>
-                        <span>+ テロップ追加</span>
-                    </button>
-                </div>
-
-                <!-- Right: Sequence Total Duration -->
-                <div class="flex items-center space-x-2">
-                    <span class="text-[11px] text-zinc-400">Total:</span>
-                    <div id="totalDurationDisplay" class="font-mono text-sm text-zinc-300">
-                        00:00:15:00
-                    </div>
-                </div>
+            <div>
+              <label class="block text-[10px] text-zinc-400">フェードアウト (秒)</label>
+              <input type="number" id="bgmFadeOut" value="2.0" step="0.5" min="0" class="w-full bg-zinc-950 border border-zinc-700 rounded p-1 font-mono" />
             </div>
-        </main>
+          </div>
+        </div>
+      </div>
+    </aside>
+  </div>
 
-        <!-- 3. RIGHT PANE: INSPECTOR (ESSENTIAL GRAPHICS / SOUND / EFFECT CONTROLS) -->
-        <aside class="w-80 bg-pr-panel border-l border-pr-border flex flex-col shrink-0">
-            <!-- Inspector Mode Tabs -->
-            <div class="h-8 bg-pr-header border-b border-pr-border flex items-center text-xs">
-                <button id="tabBtnSub" onclick="switchInspectorTab('sub')" class="flex-1 h-full px-2 font-semibold border-b-2 border-pr-blue text-zinc-100 flex items-center justify-center space-x-1">
-                    <i class="fa-solid fa-closed-captioning text-pink-400"></i>
-                    <span>テロップ</span>
-                </button>
-                <button id="tabBtnSound" onclick="switchInspectorTab('sound')" class="flex-1 h-full px-2 font-medium text-zinc-400 hover:text-zinc-200 border-b-2 border-transparent flex items-center justify-center space-x-1">
-                    <i class="fa-solid fa-sliders text-purple-400"></i>
-                    <span>音声・BGM</span>
-                </button>
-                <button id="tabBtnClip" onclick="switchInspectorTab('clip')" class="flex-1 h-full px-2 font-medium text-zinc-400 hover:text-zinc-200 border-b-2 border-transparent flex items-center justify-center space-x-1">
-                    <i class="fa-solid fa-crop-simple text-pr-blue"></i>
-                    <span>カット・映像</span>
-                </button>
-            </div>
+  <!-- 下段: マルチトラックタイムライン & オーディオメーター -->
+  <section class="h-64 panel-bg flex flex-col shrink-0">
+    <!-- タイムラインツールバー -->
+    <div class="panel-header h-8 px-3 flex items-center justify-between">
+      <div class="flex items-center space-x-2">
+        <button onclick="setTool('select')" id="toolSelectBtn" class="px-2 py-0.5 rounded bg-blue-600 text-white font-bold" title="選択ツール (V)">↖ 選択 (V)</button>
+        <button onclick="setTool('razor')" id="toolRazorBtn" class="px-2 py-0.5 rounded bg-zinc-800 text-zinc-300 hover:bg-zinc-700" title="レーザーツール (C)">✂ 分割カット (C)</button>
+        <button onclick="splitAtPlayhead()" class="px-2 py-0.5 rounded bg-zinc-800 text-zinc-200 hover:bg-zinc-700 border border-zinc-700">再生ヘッドで分割</button>
+        <button onclick="deleteSelectedClip()" class="px-2 py-0.5 rounded bg-red-950/70 text-red-300 hover:bg-red-900 border border-red-800/50">🗑 選択区間を削除 (カット)</button>
+      </div>
 
-            <!-- TAB 1: ESSENTIAL GRAPHICS (テロップ編集) -->
-            <div id="inspectorSubPanel" class="flex-1 overflow-y-auto p-3.5 space-y-4 text-xs">
-                <div class="flex items-center justify-between">
-                    <span class="font-bold text-zinc-200 flex items-center space-x-1.5">
-                        <i class="fa-solid fa-pen-nib text-pink-400"></i>
-                        <span>Essential Graphics (テロップ設定)</span>
-                    </span>
-                    <button onclick="addSubtitleAtPlayhead()" class="px-2 py-1 rounded bg-pink-600 hover:bg-pink-500 text-white font-semibold text-[11px]">
-                        + 新規テロップ
-                    </button>
-                </div>
-
-                <!-- Selected Subtitle Editor -->
-                <div id="subtitleEditorForm" class="space-y-3 bg-pr-bg/80 p-3 rounded-lg border border-pr-border">
-                    <div class="space-y-1">
-                        <label class="text-[11px] text-zinc-400">表示テキスト（改行対応）</label>
-                        <textarea id="subTextInput" rows="2" oninput="updateSelectedSubtitleFromUI()"
-                                  class="w-full bg-pr-panel border border-pr-border rounded p-2 text-xs text-white focus:outline-none focus:border-pr-blue"
-                                  placeholder="テロップを入力..."></textarea>
-                    </div>
-
-                    <div class="grid grid-cols-2 gap-2">
-                        <div>
-                            <label class="text-[11px] text-zinc-400">開始時間 (秒)</label>
-                            <input type="number" id="subStartInput" step="0.1" min="0" oninput="updateSelectedSubtitleFromUI()"
-                                   class="w-full bg-pr-panel border border-pr-border rounded p-1.5 text-xs font-mono text-zinc-200">
-                        </div>
-                        <div>
-                            <label class="text-[11px] text-zinc-400">終了時間 (秒)</label>
-                            <input type="number" id="subEndInput" step="0.1" min="0.2" oninput="updateSelectedSubtitleFromUI()"
-                                   class="w-full bg-pr-panel border border-pr-border rounded p-1.5 text-xs font-mono text-zinc-200">
-                        </div>
-                    </div>
-
-                    <!-- Preset Colors (けいふぉんとスタイル) -->
-                    <div class="space-y-1.5">
-                        <label class="text-[11px] text-zinc-400">テロップ配色プリセット（けいふぉんと太黒縁）</label>
-                        <div class="grid grid-cols-2 gap-1.5">
-                            <button onclick="setSubtitleColorPreset('pink')" id="colorBtn_pink" class="p-1.5 rounded border border-pink-500 bg-pink-500/20 text-pink-300 font-bold flex items-center justify-center space-x-1.5">
-                                <span class="w-3 h-3 rounded-full bg-[#ff4d88] border border-black"></span>
-                                <span>定番ピンク</span>
-                            </button>
-                            <button onclick="setSubtitleColorPreset('yellow')" id="colorBtn_yellow" class="p-1.5 rounded border border-pr-border bg-pr-panel text-yellow-300 font-bold flex items-center justify-center space-x-1.5">
-                                <span class="w-3 h-3 rounded-full bg-[#facc15] border border-black"></span>
-                                <span>強調イエロー</span>
-                            </button>
-                            <button onclick="setSubtitleColorPreset('white')" id="colorBtn_white" class="p-1.5 rounded border border-pr-border bg-pr-panel text-zinc-100 font-bold flex items-center justify-center space-x-1.5">
-                                <span class="w-3 h-3 rounded-full bg-white border border-black"></span>
-                                <span>王道ホワイト</span>
-                            </button>
-                            <button onclick="setSubtitleColorPreset('cyan')" id="colorBtn_cyan" class="p-1.5 rounded border border-pr-border bg-pr-panel text-cyan-300 font-bold flex items-center justify-center space-x-1.5">
-                                <span class="w-3 h-3 rounded-full bg-[#22d3ee] border border-black"></span>
-                                <span>ツッコミ水色</span>
-                            </button>
-                        </div>
-                    </div>
-
-                    <!-- Font Size & Outline & Position -->
-                    <div class="space-y-2 pt-1">
-                        <div>
-                            <div class="flex justify-between text-[11px] text-zinc-400">
-                                <span>フォントサイズ</span>
-                                <span id="subSizeVal" class="font-mono text-zinc-200">68 px</span>
-                            </div>
-                            <input type="range" id="subSizeInput" min="36" max="120" value="68" oninput="updateSelectedSubtitleFromUI()" class="w-full">
-                        </div>
-
-                        <div>
-                            <div class="flex justify-between text-[11px] text-zinc-400">
-                                <span>黒フチ（アウトライン）太さ</span>
-                                <span id="subOutlineVal" class="font-mono text-zinc-200">14 px</span>
-                            </div>
-                            <input type="range" id="subOutlineInput" min="4" max="26" value="14" oninput="updateSelectedSubtitleFromUI()" class="w-full">
-                        </div>
-
-                        <div>
-                            <div class="flex justify-between text-[11px] text-zinc-400">
-                                <span>縦位置 (Y座標 %)</span>
-                                <span id="subYPosVal" class="font-mono text-zinc-200">82% (下部)</span>
-                            </div>
-                            <input type="range" id="subYPosInput" min="15" max="90" value="82" oninput="updateSelectedSubtitleFromUI()" class="w-full">
-                        </div>
-                    </div>
-
-                    <div class="pt-2 border-t border-pr-border flex justify-between">
-                        <button onclick="duplicateSelectedSubtitle()" class="px-2.5 py-1 rounded bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border border-zinc-700">
-                            <i class="fa-regular fa-copy mr-1"></i>複製
-                        </button>
-                        <button onclick="deleteSelectedSubtitle()" class="px-2.5 py-1 rounded bg-red-950/80 hover:bg-red-900 text-red-300 border border-red-800/60">
-                            <i class="fa-solid fa-trash-can mr-1"></i>テロップ削除
-                        </button>
-                    </div>
-                </div>
-
-                <!-- AI Whisper Colab Option -->
-                <div class="bg-pr-bg/60 p-3 rounded-lg border border-pr-border space-y-2">
-                    <div class="flex items-center justify-between">
-                        <span class="font-semibold text-zinc-300">Colab書き出し時にAI自動文字起こしを追加</span>
-                        <input type="checkbox" id="aiWhisperToggle" class="w-4 h-4 accent-pr-blue rounded">
-                    </div>
-                    <p class="text-[11px] text-zinc-400 leading-relaxed">
-                        ※ONにすると、手動で配置したテロップに加えて、ColabのWhisper AIで音声から自動テロップを生成・合成します。
-                    </p>
-                </div>
-            </div>
-
-            <!-- TAB 2: ESSENTIAL SOUND (音声・BGMミキサー) -->
-            <div id="inspectorSoundPanel" class="hidden flex-1 overflow-y-auto p-3.5 space-y-4 text-xs">
-                <div class="font-bold text-zinc-200 flex items-center space-x-1.5">
-                    <i class="fa-solid fa-volume-high text-emerald-400"></i>
-                    <span>Essential Sound (オーディオミキサー)</span>
-                </div>
-
-                <!-- A1: Main Video Audio -->
-                <div class="bg-pr-bg/80 p-3 rounded-lg border border-pr-border space-y-3">
-                    <div class="flex items-center justify-between">
-                        <span class="font-semibold text-emerald-400 flex items-center space-x-1.5">
-                            <i class="fa-solid fa-microphone"></i>
-                            <span>A1: メイン動画音声 (Dialogue)</span>
-                        </span>
-                        <label class="flex items-center space-x-1 text-[11px] text-zinc-400 cursor-pointer">
-                            <input type="checkbox" id="muteMainAudioChk" onchange="updateAudioMixSettings()" class="accent-pr-blue">
-                            <span>Mute</span>
-                        </label>
-                    </div>
-
-                    <div>
-                        <div class="flex justify-between text-[11px] text-zinc-400 mb-1">
-                            <span>Clip Volume (音量レベル)</span>
-                            <span id="mainAudioVolLabel" class="font-mono text-pr-blue">100% (0.0 dB)</span>
-                        </div>
-                        <input type="range" id="mainAudioVolSlider" min="0" max="150" value="100" oninput="updateAudioMixSettings()" class="w-full">
-                    </div>
-
-                    <div class="pt-2 border-t border-pr-border space-y-2">
-                        <div class="flex items-center justify-between">
-                            <span class="text-zinc-300">書き出し時に無音自動ジェットカット</span>
-                            <input type="checkbox" id="exportJetcutChk" checked class="w-4 h-4 accent-pr-blue">
-                        </div>
-                        <div>
-                            <div class="flex justify-between text-[11px] text-zinc-400">
-                                <span>無音判定しきい値 (Threshold)</span>
-                                <span id="silenceThreshLabel" class="font-mono text-zinc-300">-40 dB</span>
-                            </div>
-                            <input type="range" id="silenceThreshSlider" min="-60" max="-20" value="-40" oninput="document.getElementById('silenceThreshLabel').textContent = this.value + ' dB'" class="w-full">
-                        </div>
-                    </div>
-                </div>
-
-                <!-- A2: BGM Music Track -->
-                <div class="bg-pr-bg/80 p-3 rounded-lg border border-pr-border space-y-3">
-                    <div class="flex items-center justify-between">
-                        <span class="font-semibold text-purple-400 flex items-center space-x-1.5">
-                            <i class="fa-solid fa-music"></i>
-                            <span>A2: BGM トラック (Music)</span>
-                        </span>
-                        <label class="flex items-center space-x-1 text-[11px] text-zinc-400 cursor-pointer">
-                            <input type="checkbox" id="muteBgmChk" onchange="updateAudioMixSettings()" class="accent-pr-blue">
-                            <span>Mute</span>
-                        </label>
-                    </div>
-
-                    <div>
-                        <div class="flex justify-between text-[11px] text-zinc-400 mb-1">
-                            <span>BGM 音量バランス (Ducking)</span>
-                            <span id="bgmVolLabel" class="font-mono text-purple-300">25% (-12.0 dB)</span>
-                        </div>
-                        <input type="range" id="bgmVolSlider" min="0" max="100" value="25" oninput="updateAudioMixSettings()" class="w-full">
-                    </div>
-
-                    <div class="grid grid-cols-2 gap-2 pt-1">
-                        <div>
-                            <div class="flex justify-between text-[11px] text-zinc-400">
-                                <span>フェードイン</span>
-                                <span id="bgmFadeInLabel" class="font-mono">1.5s</span>
-                            </div>
-                            <input type="range" id="bgmFadeInSlider" min="0" max="5" step="0.5" value="1.5" oninput="updateAudioMixSettings()" class="w-full">
-                        </div>
-                        <div>
-                            <div class="flex justify-between text-[11px] text-zinc-400">
-                                <span>フェードアウト</span>
-                                <span id="bgmFadeOutLabel" class="font-mono">2.0s</span>
-                            </div>
-                            <input type="range" id="bgmFadeOutSlider" min="0" max="5" step="0.5" value="2.0" oninput="updateAudioMixSettings()" class="w-full">
-                        </div>
-                    </div>
-
-                    <button onclick="document.getElementById('bgmUploadInput').click()" class="w-full py-1.5 rounded bg-purple-900/50 hover:bg-purple-800/60 border border-purple-700/60 text-purple-200 font-medium transition">
-                        <i class="fa-solid fa-upload mr-1"></i>好きなMP3/WAVをBGMに設定
-                    </button>
-                </div>
-            </div>
-
-            <!-- TAB 3: EFFECT CONTROLS (カット区間・映像トランスフォーム) -->
-            <div id="inspectorClipPanel" class="hidden flex-1 overflow-y-auto p-3.5 space-y-4 text-xs">
-                <div class="font-bold text-zinc-200 flex items-center space-x-1.5">
-                    <i class="fa-solid fa-sliders text-pr-blue"></i>
-                    <span>Effect Controls (選択クリップ編集)</span>
-                </div>
-
-                <div class="bg-pr-bg/80 p-3 rounded-lg border border-pr-border space-y-3">
-                    <div class="flex items-center justify-between border-b border-pr-border pb-2">
-                        <span class="text-zinc-400">選択中クリップ:</span>
-                        <span id="selectedClipNameLabel" class="font-mono font-bold text-pr-blue">Clip #1</span>
-                    </div>
-
-                    <div class="grid grid-cols-2 gap-2">
-                        <div>
-                            <label class="text-[11px] text-zinc-400">元動画 In点 (秒)</label>
-                            <input type="number" id="clipSourceInInput" step="0.1" min="0" onchange="updateSelectedClipTrimFromUI()"
-                                   class="w-full bg-pr-panel border border-pr-border rounded p-1.5 text-xs font-mono text-zinc-200">
-                        </div>
-                        <div>
-                            <label class="text-[11px] text-zinc-400">元動画 Out点 (秒)</label>
-                            <input type="number" id="clipSourceOutInput" step="0.1" min="0.2" onchange="updateSelectedClipTrimFromUI()"
-                                   class="w-full bg-pr-panel border border-pr-border rounded p-1.5 text-xs font-mono text-zinc-200">
-                        </div>
-                    </div>
-
-                    <!-- Motion / Scale -->
-                    <div class="space-y-2 pt-2 border-t border-pr-border">
-                        <div>
-                            <div class="flex justify-between text-[11px] text-zinc-400">
-                                <span>拡大率 (Scale / ズーム演出)</span>
-                                <span id="clipScaleVal" class="font-mono text-zinc-200">100%</span>
-                            </div>
-                            <input type="range" id="clipScaleInput" min="50" max="200" value="100" oninput="updateSelectedClipTransformFromUI()" class="w-full">
-                        </div>
-
-                        <div>
-                            <div class="flex justify-between text-[11px] text-zinc-400">
-                                <span>再生速度 (Speed)</span>
-                                <span id="clipSpeedVal" class="font-mono text-zinc-200">1.0x</span>
-                            </div>
-                            <input type="range" id="clipSpeedInput" min="0.5" max="2.0" step="0.25" value="1.0" oninput="updateSelectedClipTransformFromUI()" class="w-full">
-                        </div>
-                    </div>
-
-                    <div class="pt-2 border-t border-pr-border flex gap-2">
-                        <button onclick="splitClipAtPlayhead()" class="flex-1 py-1.5 rounded bg-zinc-800 hover:bg-zinc-700 border border-zinc-600 text-zinc-200 font-semibold">
-                            <i class="fa-solid fa-scissors text-amber-400 mr-1"></i>再生位置で分割
-                        </button>
-                        <button onclick="deleteSelectedVideoClip()" class="flex-1 py-1.5 rounded bg-red-950/80 hover:bg-red-900 border border-red-800/60 text-red-200 font-semibold">
-                            <i class="fa-solid fa-trash-can mr-1"></i>リップル削除
-                        </button>
-                    </div>
-                </div>
-            </div>
-        </aside>
+      <div class="flex items-center space-x-3">
+        <span class="text-[11px] text-zinc-400">表示ズーム:</span>
+        <input type="range" id="zoomSlider" min="1" max="100" value="10" oninput="renderTimeline()" class="w-28 accent-blue-500" />
+        <button onclick="zoomToFit()" class="px-2 py-0.5 bg-zinc-800 hover:bg-zinc-700 rounded text-[10px]">全体表示</button>
+      </div>
     </div>
 
-    <!-- ==================== LOWER PANE: TIMELINE + TOOL STRIP + AUDIO METER ==================== -->
-    <div class="h-72 bg-pr-panel flex shrink-0 select-none overflow-hidden">
-
-        <!-- 1. LEFT VERTICAL TOOL STRIP (Premiere Pro Tools) -->
-        <div class="w-11 bg-pr-header border-r border-pr-border flex flex-col items-center py-2 space-y-2 shrink-0">
-            <button id="toolBtnSelect" onclick="setActiveTool('select')" class="w-8 h-8 rounded bg-pr-blue text-white flex items-center justify-center text-xs shadow transition" title="選択ツール (V) - クリップの移動やトリミング">
-                <i class="fa-solid fa-arrow-pointer"></i>
-            </button>
-            <button id="toolBtnRazor" onclick="setActiveTool('razor')" class="w-8 h-8 rounded hover:bg-pr-hover text-zinc-400 flex items-center justify-center text-xs transition" title="レーザーツール / カット (C) - クリックした位置でクリップを分割">
-                <i class="fa-solid fa-scissors"></i>
-            </button>
-            <button id="toolBtnText" onclick="setActiveTool('text')" class="w-8 h-8 rounded hover:bg-pr-hover text-zinc-400 flex items-center justify-center text-xs transition" title="横書き文字ツール (T) - タイムラインをクリックしてテロップ追加">
-                <i class="fa-solid fa-font"></i>
-            </button>
-
-            <div class="w-6 h-px bg-pr-border my-1"></div>
-
-            <button onclick="splitClipAtPlayhead()" class="w-8 h-8 rounded hover:bg-pr-hover text-amber-400 flex items-center justify-center text-xs transition" title="再生ヘッド位置で即座にカット">
-                <i class="fa-solid fa-grip-lines-vertical"></i>
-            </button>
-            <button onclick="deleteSelectedItem()" class="w-8 h-8 rounded hover:bg-pr-hover text-red-400 flex items-center justify-center text-xs transition" title="選択アイテムをリップル削除">
-                <i class="fa-solid fa-delete-left"></i>
-            </button>
+    <!-- タイムライン本体 + 右端オーディオメーター -->
+    <div class="flex-1 flex min-h-0">
+      <!-- トラックヘッダー列 -->
+      <div class="w-32 bg-[#141416] border-r border-[#27272a] flex flex-col shrink-0 select-none">
+        <div class="h-6 border-b border-[#27272a] px-2 flex items-center text-[10px] text-zinc-500 font-mono">TIMECODE</div>
+        <div class="h-11 border-b border-[#27272a] px-2 flex items-center justify-between">
+          <span class="font-bold text-pink-400">T1 テロップ</span>
+          <button onclick="addSubtitleAtCurrentTime()" class="text-xs bg-zinc-800 px-1.5 rounded">+</button>
         </div>
-
-        <!-- 2. CENTER: MULTI-TRACK TIMELINE -->
-        <div class="flex-1 flex flex-col min-w-0 bg-pr-bg">
-            <!-- Timeline Top Bar -->
-            <div class="h-8 bg-pr-header border-b border-pr-border px-3 flex items-center justify-between text-xs shrink-0">
-                <div class="flex items-center space-x-3">
-                    <span class="font-semibold text-zinc-200 flex items-center space-x-1.5">
-                        <i class="fa-solid fa-timeline text-pr-blue"></i>
-                        <span>Sequence: CutDown_V1</span>
-                    </span>
-                    <span id="timelineToolHint" class="text-[11px] px-2 py-0.5 rounded bg-pr-bg text-zinc-400 border border-pr-border">
-                        選択ツール [V]: クリップの端をドラッグしてトリミング、ハサミ [C] で分割カット
-                    </span>
-                </div>
-
-                <!-- Timeline Zoom Slider -->
-                <div class="flex items-center space-x-2">
-                    <i class="fa-solid fa-magnifying-glass-minus text-zinc-500 text-[11px]"></i>
-                    <input type="range" id="timelineZoomSlider" min="25" max="160" value="55" oninput="updateTimelineZoom(this.value)" class="w-24">
-                    <i class="fa-solid fa-magnifying-glass-plus text-zinc-500 text-[11px]"></i>
-                </div>
-            </div>
-
-            <!-- Timeline Body (Track Headers + Scrollable Tracks) -->
-            <div class="flex-1 flex min-h-0 overflow-hidden">
-                <!-- Left Track Headers Column -->
-                <div class="w-36 bg-pr-panel border-r border-pr-border flex flex-col shrink-0 text-[11px]">
-                    <!-- Ruler Corner -->
-                    <div class="h-7 border-b border-pr-border px-2 flex items-center justify-between font-mono text-pr-blue font-bold">
-                        <span id="timelineCornerTC">00:00:00:00</span>
-                    </div>
-
-                    <!-- T1: Subtitle Track Header -->
-                    <div class="h-11 border-b border-pr-border px-2 flex items-center justify-between bg-[#251a24]">
-                        <div class="flex items-center space-x-1.5">
-                            <span class="px-1.5 py-0.5 rounded bg-pink-700 text-white font-bold text-[10px]">T1</span>
-                            <span class="text-zinc-200 font-medium">Subtitles</span>
-                        </div>
-                        <button onclick="addSubtitleAtPlayhead()" class="text-pink-400 hover:text-pink-300" title="テロップ追加">
-                            <i class="fa-solid fa-plus"></i>
-                        </button>
-                    </div>
-
-                    <!-- V1: Video Track Header -->
-                    <div class="h-14 border-b border-pr-border px-2 flex items-center justify-between bg-[#192330]">
-                        <div class="flex items-center space-x-1.5">
-                            <span class="px-1.5 py-0.5 rounded bg-pr-blue text-white font-bold text-[10px]">V1</span>
-                            <span class="text-zinc-200 font-medium">Video 1</span>
-                        </div>
-                        <div class="flex items-center space-x-1 text-zinc-400">
-                            <i class="fa-regular fa-eye text-zinc-300"></i>
-                        </div>
-                    </div>
-
-                    <!-- A1: Main Audio Track Header -->
-                    <div class="h-12 border-b border-pr-border px-2 flex items-center justify-between bg-[#172820]">
-                        <div class="flex items-center space-x-1.5">
-                            <span class="px-1.5 py-0.5 rounded bg-emerald-700 text-white font-bold text-[10px]">A1</span>
-                            <span class="text-zinc-200 font-medium">LAV / 音声</span>
-                        </div>
-                        <button id="trackMuteBtnA1" onclick="toggleTrackMute('A1')" class="w-5 h-5 rounded bg-pr-bg border border-pr-border text-[10px] font-bold text-zinc-400 hover:text-white">M</button>
-                    </div>
-
-                    <!-- A2: BGM Audio Track Header -->
-                    <div class="h-12 border-b border-pr-border px-2 flex items-center justify-between bg-[#261929]">
-                        <div class="flex items-center space-x-1.5">
-                            <span class="px-1.5 py-0.5 rounded bg-purple-700 text-white font-bold text-[10px]">A2</span>
-                            <span class="text-zinc-200 font-medium">BGM Music</span>
-                        </div>
-                        <button id="trackMuteBtnA2" onclick="toggleTrackMute('A2')" class="w-5 h-5 rounded bg-pr-bg border border-pr-border text-[10px] font-bold text-zinc-400 hover:text-white">M</button>
-                    </div>
-                </div>
-
-                <!-- Right Scrollable Timeline Canvas Area -->
-                <div id="timelineScrollArea" class="flex-1 overflow-x-auto overflow-y-hidden relative timeline-grid-bg">
-                    <div id="timelineInnerContent" class="relative h-full" style="width: 1400px;">
-
-                        <!-- Time Ruler (Click/Drag to Scrub Playhead) -->
-                        <div id="timelineRuler" class="h-7 bg-pr-header/90 border-b border-pr-border relative cursor-pointer">
-                            <canvas id="rulerCanvas" height="28" class="block"></canvas>
-                        </div>
-
-                        <!-- Track T1: Subtitles -->
-                        <div id="trackT1Container" onclick="handleTrackT1Click(event)" class="h-11 border-b border-pr-border/80 relative bg-[#1c151c]/50">
-                            <!-- Subtitle blocks rendered here -->
-                        </div>
-
-                        <!-- Track V1: Video Clips -->
-                        <div id="trackV1Container" class="h-14 border-b border-pr-border/80 relative bg-[#141a22]/50">
-                            <!-- Video Clip segments rendered here -->
-                        </div>
-
-                        <!-- Track A1: Main Audio Waveform -->
-                        <div id="trackA1Container" class="h-12 border-b border-pr-border/80 relative bg-[#131f19]/50">
-                            <!-- Linked audio waveform blocks rendered here -->
-                        </div>
-
-                        <!-- Track A2: BGM Track -->
-                        <div id="trackA2Container" class="h-12 border-b border-pr-border/80 relative bg-[#1d1420]/50">
-                            <!-- BGM block rendered here -->
-                        </div>
-
-                        <!-- PLAYHEAD (Premiere Blue Vertical Line + Cap) -->
-                        <div id="playheadLine" class="absolute top-0 bottom-0 w-0.5 bg-pr-blue pointer-events-none z-30" style="left: 0px;">
-                            <div class="w-3.5 h-4 bg-pr-blue -ml-[6px] rounded-t-sm" style="clip-path: polygon(0 0, 100% 0, 100% 60%, 50% 100%, 0 60%);"></div>
-                        </div>
-                    </div>
-                </div>
-            </div>
+        <div class="h-14 border-b border-[#27272a] px-2 flex items-center justify-between">
+          <span class="font-bold text-blue-400">V1 映像抽出</span>
+          <span class="text-[9px] text-zinc-500">KEEP</span>
         </div>
-
-        <!-- 3. RIGHTMOST VERTICAL LIVE STEREO AUDIO METER -->
-        <div class="w-14 bg-pr-header border-l border-pr-border flex flex-col items-center justify-between p-2 shrink-0">
-            <span class="text-[9px] font-mono text-zinc-400">dB</span>
-            <div class="flex-1 w-full flex items-center justify-center space-x-1.5 py-1">
-                <!-- Left Channel Bar -->
-                <div class="w-2.5 h-full bg-black rounded-sm overflow-hidden flex flex-col justify-end p-[1px]">
-                    <div id="meterBarL" class="w-full bg-gradient-to-t from-emerald-500 via-yellow-400 to-red-500 transition-all duration-75" style="height: 8%;"></div>
-                </div>
-                <!-- Right Channel Bar -->
-                <div class="w-2.5 h-full bg-black rounded-sm overflow-hidden flex flex-col justify-end p-[1px]">
-                    <div id="meterBarR" class="w-full bg-gradient-to-t from-emerald-500 via-yellow-400 to-red-500 transition-all duration-75" style="height: 8%;"></div>
-                </div>
-                <!-- dB Scale Labels -->
-                <div class="h-full flex flex-col justify-between text-[8px] font-mono text-zinc-500 leading-none">
-                    <span>0</span>
-                    <span>-6</span>
-                    <span>-12</span>
-                    <span>-24</span>
-                    <span>-48</span>
-                </div>
-            </div>
-            <div class="flex space-x-2 text-[9px] font-mono text-zinc-400">
-                <span>L</span>
-                <span>R</span>
-            </div>
+        <div class="h-11 border-b border-[#27272a] px-2 flex items-center justify-between">
+          <span class="font-bold text-emerald-400">A1 元音声</span>
+          <button onclick="toggleMute('a1')" id="muteA1Btn" class="px-1 rounded bg-zinc-800 text-[10px]">M</button>
         </div>
+        <div class="h-11 px-2 flex items-center justify-between">
+          <span class="font-bold text-purple-400">A2 BGM</span>
+          <button onclick="toggleMute('a2')" id="muteA2Btn" class="px-1 rounded bg-zinc-800 text-[10px]">M</button>
+        </div>
+      </div>
+
+      <!-- スクロール可能なタイムラインキャンバス -->
+      <div id="timelineScrollArea" class="flex-1 overflow-x-auto overflow-y-hidden relative bg-[#111113]" onclick="handleTimelineClick(event)">
+        <div id="timelineContent" class="relative h-full" style="width: 2400px;">
+          <!-- ルーラー (時間目盛り) -->
+          <div id="timeRuler" class="h-6 bg-[#18181b] border-b border-[#27272a] relative cursor-pointer"></div>
+
+          <!-- T1: テロップトラック -->
+          <div id="trackT1" class="h-11 border-b border-[#222226] relative bg-[#151518]"></div>
+
+          <!-- V1: ビデオ切り抜き区間トラック -->
+          <div id="trackV1" class="h-14 border-b border-[#222226] relative bg-[#131316]"></div>
+
+          <!-- A1: メイン音声トラック -->
+          <div id="trackA1" class="h-11 border-b border-[#222226] relative bg-[#151518]"></div>
+
+          <!-- A2: BGMトラック -->
+          <div id="trackA2" class="h-11 relative bg-[#131316]">
+            <div id="bgmClipBar" class="absolute top-1.5 bottom-1.5 left-0 right-0 bg-purple-900/50 border border-purple-500/60 rounded px-2 flex items-center text-[10px] text-purple-200 waveform-bg pointer-events-none">
+              🎵 BGMトラック (抽出された動画の長さに自動フィット＆ループ)
+            </div>
+          </div>
+
+          <!-- 再生ヘッド (青い縦線) -->
+          <div id="playhead" class="absolute top-0 bottom-0 w-0.5 bg-blue-400 pointer-events-none z-20" style="left: 0px;">
+            <div class="w-3 h-3 bg-blue-400 -ml-[5px] rounded-t-sm"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 右端: オーディオレベルメーター -->
+      <div class="w-10 bg-[#121214] border-l border-[#27272a] p-1.5 flex flex-col items-center justify-between shrink-0">
+        <span class="text-[9px] text-zinc-500 font-mono">dB</span>
+        <div class="flex-1 w-full flex justify-center space-x-1 py-1">
+          <div class="w-2 bg-zinc-900 rounded-sm overflow-hidden flex flex-col justify-end">
+            <div id="meterL" class="w-full bg-gradient-to-t from-emerald-500 via-yellow-400 to-red-500 transition-all duration-75" style="height: 15%;"></div>
+          </div>
+          <div class="w-2 bg-zinc-900 rounded-sm overflow-hidden flex flex-col justify-end">
+            <div id="meterR" class="w-full bg-gradient-to-t from-emerald-500 via-yellow-400 to-red-500 transition-all duration-75" style="height: 12%;"></div>
+          </div>
+        </div>
+        <span class="text-[8px] text-zinc-500">L R</span>
+      </div>
     </div>
+  </section>
 
-    <!-- ==================== MODAL 1: SERVER SETTINGS (Cloudflare Workers / Google Colab) ==================== -->
-    <div id="serverModal" class="fixed inset-0 bg-black/75 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
-        <div class="w-full max-w-md bg-pr-panel border border-pr-border rounded-xl shadow-2xl overflow-hidden">
-            <div class="px-4 py-3 bg-pr-header border-b border-pr-border flex items-center justify-between">
-                <h3 class="text-sm font-bold text-zinc-100 flex items-center space-x-2">
-                    <i class="fa-solid fa-server text-pr-blue"></i>
-                    <span>GPUバックエンド & Cloudflare Workers 設定</span>
-                </h3>
-                <button onclick="closeServerModal()" class="text-zinc-400 hover:text-white">
-                    <i class="fa-solid fa-xmark"></i>
-                </button>
-            </div>
-            <div class="p-4 space-y-4 text-xs">
-                <div class="space-y-1.5">
-                    <label class="font-semibold text-zinc-300">接続モード</label>
-                    <select id="connectionModeSelect" class="w-full bg-pr-bg border border-pr-border rounded-lg p-2.5 text-zinc-200">
-                        <option value="direct">Google Colab (ngrok URL) へ直接送信</option>
-                        <option value="router">Cloudflare Workers ルーター経由で送信</option>
-                    </select>
-                </div>
-
-                <div class="space-y-1.5">
-                    <label class="font-semibold text-zinc-300">Google Colab (ngrok) GPUサーバーURL</label>
-                    <input type="text" id="gpuServerUrlInput" placeholder="https://xxxx-xx.ngrok-free.dev"
-                           class="w-full bg-pr-bg border border-pr-border rounded-lg p-2.5 text-zinc-100 font-mono focus:outline-none focus:border-pr-blue">
-                    <p class="text-[11px] text-zinc-400">※先ほど起動に成功した <code>https://petite-strode-marigold.ngrok-free.dev</code> などを入力してください。</p>
-                </div>
-
-                <div class="space-y-1.5">
-                    <label class="font-semibold text-zinc-300">Cloudflare Workers ルーターURL (任意)</label>
-                    <input type="text" id="cfRouterUrlInput" placeholder="https://your-router.workers.dev"
-                           class="w-full bg-pr-bg border border-pr-border rounded-lg p-2.5 text-zinc-100 font-mono focus:outline-none focus:border-pr-blue">
-                </div>
-
-                <div class="pt-2 flex justify-end space-x-2">
-                    <button onclick="closeServerModal()" class="px-4 py-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300">キャンセル</button>
-                    <button onclick="saveServerSettings()" class="px-4 py-2 rounded-lg bg-pr-blue hover:bg-blue-500 text-white font-semibold">設定を保存</button>
-                </div>
-            </div>
+  <!-- モーダル1: Googleドライブ元動画パス設定 -->
+  <div id="driveModal" class="fixed inset-0 bg-black/75 hidden items-center justify-center z-50 p-4">
+    <div class="bg-[#18181b] border border-zinc-700 rounded-xl max-w-md w-full p-5 space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between border-b border-zinc-800 pb-2">
+        <h3 class="font-bold text-sm text-white">📁 Googleドライブ上の元動画設定</h3>
+        <button onclick="closeDriveModal()" class="text-zinc-400 hover:text-white">✕</button>
+      </div>
+      <div class="space-y-3">
+        <div>
+          <label class="block text-xs text-zinc-300 mb-1">Googleドライブ内の動画ファイルパス</label>
+          <input type="text" id="modalDrivePath" value="/content/drive/MyDrive/archive.mp4"
+                 placeholder="/content/drive/MyDrive/フォルダ名/動画名.mp4"
+                 class="w-full bg-zinc-950 border border-zinc-700 rounded p-2 text-xs font-mono text-emerald-400" />
+          <p class="text-[10px] text-zinc-500 mt-1">※4時間の動画でもアップロード不要！Colabがドライブから直接高速シークして切り抜きます。</p>
         </div>
-    </div>
-
-    <!-- ==================== MODAL 2: EXPORT (Colab GPU or Local Browser Render) ==================== -->
-    <div id="exportModal" class="fixed inset-0 bg-black/75 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
-        <div class="w-full max-w-lg bg-pr-panel border border-pr-border rounded-xl shadow-2xl overflow-hidden">
-            <div class="px-4 py-3 bg-pr-header border-b border-pr-border flex items-center justify-between">
-                <h3 class="text-sm font-bold text-zinc-100 flex items-center space-x-2">
-                    <i class="fa-solid fa-file-export text-pr-blue"></i>
-                    <span>シーケンスの書き出し (Export Media)</span>
-                </h3>
-                <button onclick="closeExportModal()" class="text-zinc-400 hover:text-white">
-                    <i class="fa-solid fa-xmark"></i>
-                </button>
-            </div>
-
-            <div class="p-4 space-y-4 text-xs">
-                <!-- Export Summary -->
-                <div class="bg-pr-bg p-3 rounded-lg border border-pr-border grid grid-cols-3 gap-2 text-center">
-                    <div>
-                        <span class="text-zinc-400 block text-[10px]">出力比率</span>
-                        <span id="exportSummaryAspect" class="font-bold text-zinc-100">9:16 (1080x1920)</span>
-                    </div>
-                    <div>
-                        <span class="text-zinc-400 block text-[10px]">カット区間数</span>
-                        <span id="exportSummaryClips" class="font-bold text-pr-blue">3 クリップ</span>
-                    </div>
-                    <div>
-                        <span class="text-zinc-400 block text-[10px]">手動テロップ数</span>
-                        <span id="exportSummarySubs" class="font-bold text-pink-400">3 個</span>
-                    </div>
-                </div>
-
-                <!-- Two Export Options -->
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <!-- Option 1: Local Instant Browser Render -->
-                    <div class="bg-pr-bg p-3.5 rounded-xl border border-pr-border flex flex-col justify-between space-y-3">
-                        <div class="space-y-1">
-                            <span class="text-[10px] px-2 py-0.5 rounded bg-emerald-900/60 text-emerald-300 font-semibold">サーバー不要・即時</span>
-                            <h4 class="font-bold text-sm text-zinc-100 pt-1">ブラウザ内で直接書き出し</h4>
-                            <p class="text-[11px] text-zinc-400 leading-relaxed">
-                                タイムラインのカット編集・けいふぉんと風テロップ・BGM合成をブラウザ上でそのまま録画・レンダリングして保存します。
-                            </p>
-                        </div>
-                        <button onclick="startLocalBrowserExport()" id="localExportBtn" class="w-full py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold shadow transition">
-                            <i class="fa-solid fa-bolt mr-1"></i>ブラウザで即時書き出し
-                        </button>
-                    </div>
-
-                    <!-- Option 2: Google Colab GPU Server Render -->
-                    <div class="bg-pr-bg p-3.5 rounded-xl border border-pr-border flex flex-col justify-between space-y-3">
-                        <div class="space-y-1">
-                            <span class="text-[10px] px-2 py-0.5 rounded bg-blue-900/60 text-blue-300 font-semibold">FFmpeg + Whisper AI</span>
-                            <h4 class="font-bold text-sm text-zinc-100 pt-1">Colab GPUサーバーで書き出し</h4>
-                            <p class="text-[11px] text-zinc-400 leading-relaxed">
-                                動画ファイル・BGM・タイムライン編集JSONをGoogle Colabへ送信し、FFmpegで高速エンコードします。
-                            </p>
-                        </div>
-                        <button onclick="startColabServerExport()" id="colabExportBtn" class="w-full py-2.5 rounded-lg bg-pr-blue hover:bg-blue-500 text-white font-bold shadow transition">
-                            <i class="fa-solid fa-cloud-arrow-up mr-1"></i>Colabサーバーで書き出し
-                        </button>
-                    </div>
-                </div>
-
-                <!-- Export Progress & Result Preview -->
-                <div id="exportProgressBox" class="hidden bg-pr-bg p-3 rounded-lg border border-pr-border space-y-2 text-center">
-                    <div class="flex items-center justify-center space-x-2">
-                        <div class="w-4 h-4 border-2 border-pr-blue border-t-transparent rounded-full animate-spin"></div>
-                        <span id="exportStatusText" class="text-zinc-200 font-medium">レンダリング中...</span>
-                    </div>
-                    <div class="w-full bg-zinc-800 h-1.5 rounded-full overflow-hidden">
-                        <div id="exportProgressBar" class="bg-pr-blue h-full transition-all duration-150" style="width: 10%;"></div>
-                    </div>
-                </div>
-
-                <div id="exportResultBox" class="hidden bg-pr-bg p-3 rounded-lg border border-emerald-700/60 space-y-3">
-                    <p class="text-center font-bold text-emerald-400">
-                        <i class="fa-solid fa-circle-check mr-1"></i>動画の書き出しが完了しました！
-                    </p>
-                    <video id="exportedVideoPreview" controls class="w-full max-h-56 rounded bg-black mx-auto"></video>
-                    <a id="exportedDownloadLink" href="#" download="premiere_clipped.mp4"
-                       class="block w-full py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-center text-white font-bold">
-                        <i class="fa-solid fa-download mr-1"></i>完成動画をダウンロード保存
-                    </a>
-                </div>
-            </div>
+        <div class="grid grid-cols-3 gap-2">
+          <div>
+            <label class="block text-[10px] text-zinc-400">時間 (h)</label>
+            <input type="number" id="durHours" value="4" min="0" class="w-full bg-zinc-950 border border-zinc-700 rounded p-1.5 font-mono text-center" />
+          </div>
+          <div>
+            <label class="block text-[10px] text-zinc-400">分 (m)</label>
+            <input type="number" id="durMins" value="0" min="0" max="59" class="w-full bg-zinc-950 border border-zinc-700 rounded p-1.5 font-mono text-center" />
+          </div>
+          <div>
+            <label class="block text-[10px] text-zinc-400">秒 (s)</label>
+            <input type="number" id="durSecs" value="0" min="0" max="59" class="w-full bg-zinc-950 border border-zinc-700 rounded p-1.5 font-mono text-center" />
+          </div>
         </div>
+      </div>
+      <div class="flex justify-end space-x-2 pt-2">
+        <button onclick="closeDriveModal()" class="px-3 py-1.5 bg-zinc-800 rounded text-zinc-300">キャンセル</button>
+        <button onclick="saveDriveSettings()" class="px-4 py-1.5 bg-pink-600 hover:bg-pink-500 text-white font-bold rounded">設定を反映</button>
+      </div>
     </div>
+  </div>
 
-    <!-- ==================== MODAL 3: DOWNLOAD HTML & COLAB BACKEND CODE ==================== -->
-    <div id="codeModal" class="fixed inset-0 bg-black/75 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
-        <div class="w-full max-w-2xl bg-pr-panel border border-pr-border rounded-xl shadow-2xl overflow-hidden flex flex-col max-h-[85vh]">
-            <div class="px-4 py-3 bg-pr-header border-b border-pr-border flex items-center justify-between">
-                <h3 class="text-sm font-bold text-zinc-100 flex items-center space-x-2">
-                    <i class="fa-solid fa-code text-pink-400"></i>
-                    <span>HTMLアプリの保存 ＆ Google Colab連携バックエンドコード</span>
-                </h3>
-                <button onclick="closeCodeModal()" class="text-zinc-400 hover:text-white">
-                    <i class="fa-solid fa-xmark"></i>
-                </button>
-            </div>
-            <div class="p-4 overflow-y-auto space-y-4 text-xs">
-                <div class="bg-pr-bg p-3.5 rounded-lg border border-pr-border flex items-center justify-between">
-                    <div>
-                        <h4 class="font-bold text-zinc-100">① このPremiere風Webアプリ (`index.html`) をダウンロード</h4>
-                        <p class="text-[11px] text-zinc-400">Cloudflare PagesやPCローカルでそのまま動作する単一HTMLファイルとして保存できます。</p>
-                    </div>
-                    <button onclick="downloadThisHtmlFile()" class="px-3.5 py-2 rounded-lg bg-pink-600 hover:bg-pink-500 text-white font-bold shrink-0">
-                        <i class="fa-solid fa-download mr-1"></i>index.html を保存
-                    </button>
-                </div>
-
-                <div class="space-y-2">
-                    <div class="flex items-center justify-between">
-                        <h4 class="font-bold text-zinc-100">② Google Colab側 FastAPIコード（カット・テロップ・BGM合成対応版）</h4>
-                        <button onclick="copyColabPythonCode()" class="px-2.5 py-1 rounded bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border border-zinc-700">
-                            <i class="fa-regular fa-copy mr-1"></i>Pythonコードをコピー
-                        </button>
-                    </div>
-                    <pre id="colabPythonCodeBlock" class="bg-black/90 border border-pr-border rounded-lg p-3 font-mono text-[11px] text-emerald-300 overflow-x-auto select-all leading-relaxed"># Google Colab用 Premiere Clipper Pro バックエンドサーバー
-from fastapi import FastAPI, UploadFile, File, Form
-from fastapi.responses import FileResponse
-from fastapi.middleware.cors import CORSMiddleware
-import uvicorn, nest_asyncio, os, json, subprocess
-from pyngrok import ngrok
-
-app = FastAPI()
-app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
-
-@app.get("/")
-async def health():
-    return {"status": "ok", "app": "Premiere Clipper Pro Backend"}
-
-@app.post("/")
-async def process_video(
-    file: UploadFile = File(...),
-    bgm: UploadFile = File(None),
-    edit_data: str = Form("{}")
-):
-    input_path = "input_uploaded.mp4"
-    with open(input_path, "wb") as f:
-        f.write(await file.read())
-
-    config = json.loads(edit_data) if edit_data else {}
-    aspect = config.get("aspect_ratio", "9:16")
-    vf_crop = "scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920" if aspect == "9:16" else "scale=1920:1080:force_original_aspect_ratio=decrease,pad=1920:1080:(ow-iw)/2:(oh-ih)/2"
-
-    output_video = "output_clipped.mp4"
-    cmd = f'ffmpeg -y -i {input_path} -vf "{vf_crop}" -c:v libx264 -preset ultrafast -c:a aac {output_video}'
-    subprocess.run(cmd, shell=True, check=True)
-    return FileResponse(output_video, media_type="video/mp4", filename="output_clipped.mp4")
-
-public_url = ngrok.connect(8000)
-print(f"★GPUサーバーURL: {public_url}")
-nest_asyncio.apply()
-config = uvicorn.Config(app=app, host="127.0.0.1", port=8000, log_level="info")
-server = uvicorn.Server(config)
-await server.serve()</pre>
-                </div>
-            </div>
+  <!-- モーダル2: Cloudflare Workers & Google Colab サーバー接続設定 -->
+  <div id="serverModal" class="fixed inset-0 bg-black/75 hidden items-center justify-center z-50 p-4">
+    <div class="bg-[#18181b] border border-zinc-700 rounded-xl max-w-md w-full p-5 space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between border-b border-zinc-800 pb-2">
+        <h3 class="font-bold text-sm text-white">🔌 クラウド書き出しサーバー設定</h3>
+        <button onclick="toggleServerModal()" class="text-zinc-400 hover:text-white">✕</button>
+      </div>
+      <div class="space-y-3">
+        <div>
+          <label class="block text-xs text-zinc-300 mb-1">① Cloudflare Workers ルーターURL (任意)</label>
+          <input type="text" id="routerUrlInput" placeholder="https://your-router.workers.dev"
+                 class="w-full bg-zinc-950 border border-zinc-700 rounded p-2 text-xs font-mono text-zinc-200" />
+          <p class="text-[10px] text-zinc-500 mt-0.5">※空欄の場合は下のColab URLへ直接JSONを送信します。</p>
         </div>
+        <div>
+          <label class="block text-xs text-zinc-300 mb-1">② Google Colab (ngrok) API URL</label>
+          <input type="text" id="colabUrlInput" placeholder="https://xxxx-xx-xx.ngrok-free.dev"
+                 class="w-full bg-zinc-950 border border-zinc-700 rounded p-2 text-xs font-mono text-pink-400" />
+        </div>
+      </div>
+      <div class="flex justify-end space-x-2 pt-2">
+        <button onclick="saveServerSettings()" class="px-4 py-1.5 bg-pink-600 hover:bg-pink-500 text-white font-bold rounded">保存する</button>
+      </div>
     </div>
+  </div>
 
-    <!-- ==================== APPLICATION JAVASCRIPT ==================== -->
-    <script>
-        // =========================================================================
-        // 1. NON-LINEAR EDITOR STATE (Clips, Subtitles, Audio Mix, Tools)
-        // =========================================================================
-        const state = {
-            aspectRatio: '9:16', // '9:16' or '16:9'
-            isPlaying: false,
-            playhead: 0,         // Current timeline playhead in seconds
-            pixelsPerSecond: 55, // Timeline horizontal zoom
-            activeTool: 'select',// 'select' | 'razor' | 'text'
+  <!-- モーダル3: 書き出し進行状況＆完了ダウンロード -->
+  <div id="exportModal" class="fixed inset-0 bg-black/80 hidden items-center justify-center z-50 p-4">
+    <div class="bg-[#18181b] border border-zinc-700 rounded-xl max-w-md w-full p-5 space-y-4 shadow-2xl text-center">
+      <h3 class="font-bold text-sm text-white" id="exportModalTitle">🚀 Googleドライブ動画から書き出し中...</h3>
+      <div id="exportSpinner" class="py-4 space-y-2">
+        <div class="animate-spin inline-block w-8 h-8 border-2 border-pink-500 border-t-transparent rounded-full"></div>
+        <p class="text-xs text-zinc-400" id="exportStatusText">編集タイムラインデータ (JSON) を送信中...</p>
+      </div>
+      <div id="exportResultArea" class="hidden space-y-3">
+        <p class="text-xs text-emerald-400 font-bold">✅ 切り抜き動画のレンダリングが完了しました！</p>
+        <video id="exportedVideoPreview" controls class="w-full max-h-64 bg-black rounded border border-zinc-800"></video>
+        <a id="exportedDownloadBtn" href="#" download="drive_clipped_output.mp4"
+           class="block w-full py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-lg">
+          完成動画 (MP4) をダウンロード
+        </a>
+      </div>
+      <button onclick="closeExportModal()" class="px-4 py-1.5 bg-zinc-800 hover:bg-zinc-700 rounded text-xs text-zinc-300">閉じる</button>
+    </div>
+  </div>
 
-            // Source Media Info
-            useDemoSynthVideo: true,
-            sourceVideoFile: null,
-            sourceVideoName: 'Demo_Stream_Highlight.mp4',
-            sourceDuration: 15.0,
+  <script>
+    // ==========================================
+    // 状態管理 (NLE Timeline State)
+    // ==========================================
+    const state = {
+      driveVideoPath: '/content/drive/MyDrive/archive.mp4',
+      totalDuration: 14400, // デフォルト4時間 (14400秒)
+      currentTime: 0,
+      isPlaying: false,
+      aspectRatio: '9:16',
+      currentTool: 'select', // 'select' | 'razor'
+      // 切り抜きとして残す区間リスト (初期は冒頭60秒を切り抜き対象に設定)
+      clips: [
+        { id: 'clip_1', start: 0, end: 60, label: '切り抜きシーン 1' }
+      ],
+      selectedClipId: 'clip_1',
+      // テロップリスト (元動画のタイムコード基準)
+      subtitles: [
+        { id: 'sub_1', start: 2, end: 7, text: 'ここが今日のハイライト！', color: '#ff69b4', size: 42, bottomPct: 14 }
+      ],
+      selectedSubId: 'sub_1',
+      muteA1: false,
+      muteA2: false,
+      hasLocalVideo: false
+    };
 
-            // BGM Info
-            useSynthBgm: true,
-            bgmFile: null,
-            bgmName: 'Upbeat_Future_Bass_Loop.mp3',
+    const videoEl = document.getElementById('previewVideo');
+    const bgmEl = document.getElementById('previewBgm');
+    let playbackTimer = null;
 
-            // Multi-Track Mute & Volume
-            mainAudioVolume: 1.0,
-            muteA1: false,
-            bgmVolume: 0.25,
-            muteA2: false,
-            bgmFadeIn: 1.5,
-            bgmFadeOut: 2.0,
+    // 初期化
+    window.addEventListener('DOMContentLoaded', () => {
+      const savedRouter = localStorage.getItem('nle_router_url') || '';
+      const savedColab = localStorage.getItem('nle_colab_url') || '';
+      const savedDrivePath = localStorage.getItem('nle_drive_path');
+      document.getElementById('routerUrlInput').value = savedRouter;
+      document.getElementById('colabUrlInput').value = savedColab;
+      if (savedDrivePath) {
+        state.driveVideoPath = savedDrivePath;
+        document.getElementById('drivePathDisplay').textContent = savedDrivePath;
+        document.getElementById('modalDrivePath').value = savedDrivePath;
+      }
+      updateServerIndicator();
+      selectSubtitle(state.selectedSubId);
+      renderTimeline();
+      updateTimecodeUI();
+    });
 
-            // V1 Video Clips (Non-linear cut segments mapped sequentially onto timeline)
-            clips: [
-                { id: 'c1', name: 'Intro_Hook', sourceIn: 0.0, sourceOut: 4.5, scale: 100, speed: 1.0 },
-                { id: 'c2', name: 'Main_Talk', sourceIn: 5.5, sourceOut: 11.0, scale: 112, speed: 1.0 },
-                { id: 'c3', name: 'Punchline_End', sourceIn: 11.5, sourceOut: 15.0, scale: 125, speed: 1.0 }
-            ],
-            selectedClipId: 'c1',
+    // キーボードショートカット (Space: 再生/停止, C: レーザー, V: 選択, I: IN点, O: OUT点)
+    window.addEventListener('keydown', (e) => {
+      if (['INPUT', 'TEXTAREA'].includes(e.target.tagName)) return;
+      if (e.code === 'Space') { e.preventDefault(); togglePlay(); }
+      if (e.key.toLowerCase() === 'c') setTool('razor');
+      if (e.key.toLowerCase() === 'v') setTool('select');
+      if (e.key.toLowerCase() === 'i') markInPoint();
+      if (e.key.toLowerCase() === 'o') markOutPoint();
+    });
 
-            // T1 Subtitles (Free position & styling on timeline)
-            subtitles: [
-                { id: 's1', start: 0.3, end: 4.2, text: 'まさかの神展開に!?\n切り抜きハイライト！', colorPreset: 'pink', fontSize: 68, outline: 14, yPos: 82 },
-                { id: 's2', start: 4.7, end: 9.8, text: 'ここをハサミツール[C]で\n自由に分割カットできます', colorPreset: 'yellow', fontSize: 64, outline: 14, yPos: 82 },
-                { id: 's3', start: 10.1, end: 13.4, text: 'BGMやテロップ色も\nリアルタイムに反映！', colorPreset: 'cyan', fontSize: 68, outline: 14, yPos: 82 }
-            ],
-            selectedSubtitleId: 's1'
-        };
+    // ==========================================
+    // タイムコードフォーマット変換
+    // ==========================================
+    function formatHMS(sec) {
+      const s = Math.max(0, Math.floor(sec));
+      const h = String(Math.floor(s / 3600)).padStart(2, '0');
+      const m = String(Math.floor((s % 3600) / 60)).padStart(2, '0');
+      const ss = String(s % 60).padStart(2, '0');
+      return `${h}:${m}:${ss}`;
+    }
 
-        const COLOR_PRESETS = {
-            pink:   { fill: '#ff4d88', stroke: '#000000', label: '定番ピンク' },
-            yellow: { fill: '#facc15', stroke: '#000000', label: '強調イエロー' },
-            white:  { fill: '#ffffff', stroke: '#000000', label: '王道ホワイト' },
-            cyan:   { fill: '#22d3ee', stroke: '#000000', label: 'ツッコミ水色' }
-        };
+    function formatHMSMs(sec) {
+      const base = formatHMS(sec);
+      const ms = Math.floor((sec % 1) * 10);
+      return `${base}.${ms}`;
+    }
 
-        // DOM Elements
-        const videoEl = document.getElementById('hiddenSourceVideo');
-        const bgmEl = document.getElementById('hiddenBgmAudio');
-        const canvas = document.getElementById('programCanvas');
-        const ctx = canvas.getContext('2d');
+    // ==========================================
+    // Googleドライブ動画パス・長さ設定
+    // ==========================================
+    function openDriveModal() {
+      document.getElementById('driveModal').classList.remove('hidden');
+      document.getElementById('driveModal').classList.add('flex');
+    }
+    function closeDriveModal() {
+      document.getElementById('driveModal').classList.add('hidden');
+      document.getElementById('driveModal').classList.remove('flex');
+    }
+    function saveDriveSettings() {
+      const path = document.getElementById('modalDrivePath').value.trim();
+      const h = parseInt(document.getElementById('durHours').value) || 0;
+      const m = parseInt(document.getElementById('durMins').value) || 0;
+      const s = parseInt(document.getElementById('durSecs').value) || 0;
+      const total = Math.max(10, h * 3600 + m * 60 + s);
 
-        // Web Audio API Synth for Demo BGM & Live Meter
-        let audioCtx = null;
-        let lastFrameTimestamp = performance.now();
-        let nextSynthNoteTime = 0;
-        let synthStep = 0;
+      if (path) {
+        state.driveVideoPath = path;
+        document.getElementById('drivePathDisplay').textContent = path;
+        localStorage.setItem('nle_drive_path', path);
+      }
+      state.totalDuration = total;
+      document.getElementById('sourceTotalSec').value = total;
+      document.getElementById('formattedTotalTime').textContent = `(${formatHMS(total)})`;
+      closeDriveModal();
+      renderTimeline();
+    }
 
-        // =========================================================================
-        // 2. INITIALIZATION & DEMO PROJECT
-        // =========================================================================
-        window.addEventListener('DOMContentLoaded', () => {
-            // Load saved Colab / Cloudflare Worker URLs
-            const savedGpu = localStorage.getItem('pr_gpu_url') || 'https://petite-strode-marigold.ngrok-free.dev';
-            const savedCf = localStorage.getItem('pr_cf_url') || '';
-            const savedMode = localStorage.getItem('pr_conn_mode') || 'direct';
-            document.getElementById('gpuServerUrlInput').value = savedGpu;
-            document.getElementById('cfRouterUrlInput').value = savedCf;
-            document.getElementById('connectionModeSelect').value = savedMode;
+    function updateTotalDurationFromInput() {
+      const val = parseFloat(document.getElementById('sourceTotalSec').value) || 60;
+      state.totalDuration = Math.max(5, val);
+      document.getElementById('formattedTotalTime').textContent = `(${formatHMS(state.totalDuration)})`;
+      renderTimeline();
+    }
 
-            setupTimelineScrubbing();
-            setupKeyboardShortcuts();
-            renderProjectBin();
+    // プレビュー用の手元動画ファイル読み込み（アップロードはしない）
+    function handleLocalPreviewVideo(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const url = URL.createObjectURL(file);
+      videoEl.src = url;
+      videoEl.classList.remove('hidden');
+      document.getElementById('noVideoPlaceholder').classList.add('hidden');
+      document.getElementById('proxyFileName').textContent = file.name;
+      state.hasLocalVideo = true;
+
+      videoEl.onloadedmetadata = () => {
+        if (videoEl.duration && isFinite(videoEl.duration)) {
+          state.totalDuration = Math.ceil(videoEl.duration);
+          document.getElementById('sourceTotalSec').value = state.totalDuration;
+          document.getElementById('formattedTotalTime').textContent = `(${formatHMS(state.totalDuration)})`;
+          renderTimeline();
+        }
+      };
+    }
+
+    function handleBgmFile(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      bgmEl.src = URL.createObjectURL(file);
+      bgmEl.volume = (parseInt(document.getElementById('bgmVolInput').value) || 25) / 100;
+    }
+
+    // ==========================================
+    // 再生・シーク制御
+    // ==========================================
+    function togglePlay() {
+      state.isPlaying = !state.isPlaying;
+      const playBtn = document.getElementById('playBtn');
+      if (state.isPlaying) {
+        playBtn.textContent = '⏸ 一時停止';
+        if (state.hasLocalVideo) {
+          videoEl.currentTime = state.currentTime;
+          videoEl.play();
+        }
+        if (bgmEl.src && !state.muteA2) bgmEl.play();
+        playbackTimer = setInterval(() => {
+          if (state.hasLocalVideo && !videoEl.paused) {
+            state.currentTime = videoEl.currentTime;
+          } else {
+            state.currentTime += 0.1;
+          }
+          if (state.currentTime >= state.totalDuration) {
+            state.currentTime = 0;
+            togglePlay();
+          }
+          updateTimecodeUI();
+          animateAudioMeter();
+        }, 100);
+      } else {
+        playBtn.textContent = '▶ 再生';
+        if (state.hasLocalVideo) videoEl.pause();
+        bgmEl.pause();
+        clearInterval(playbackTimer);
+        document.getElementById('meterL').style.height = '4%';
+        document.getElementById('meterR').style.height = '4%';
+      }
+    }
+
+    function seekTo(timeSec) {
+      state.currentTime = Math.max(0, Math.min(state.totalDuration, timeSec));
+      if (state.hasLocalVideo && isFinite(videoEl.duration)) {
+        videoEl.currentTime = Math.min(videoEl.duration, state.currentTime);
+      }
+      updateTimecodeUI();
+    }
+
+    function stepTime(delta) {
+      seekTo(state.currentTime + delta);
+    }
+
+    function updateTimecodeUI() {
+      document.getElementById('currentTimeDisplay').textContent = formatHMSMs(state.currentTime);
+      document.getElementById('bigTimecode').textContent = formatHMS(state.currentTime);
+
+      const pxPerSec = getPixelsPerSecond();
+      document.getElementById('playhead').style.left = `${state.currentTime * pxPerSec}px`;
+
+      // アクティブなテロップをモニターに表示
+      const activeSub = state.subtitles.find(s => state.currentTime >= s.start && state.currentTime <= s.end);
+      const overlay = document.getElementById('subtitleOverlay');
+      if (activeSub) {
+        overlay.textContent = activeSub.text;
+        overlay.style.color = activeSub.color;
+        overlay.style.fontSize = `${Math.round(activeSub.size * 0.55)}px`;
+        overlay.style.bottom = `${activeSub.bottomPct}%`;
+      } else {
+        overlay.textContent = '';
+      }
+    }
+
+    function animateAudioMeter() {
+      const l = 25 + Math.random() * 55;
+      const r = 20 + Math.random() * 58;
+      document.getElementById('meterL').style.height = `${l}%`;
+      document.getElementById('meterR').style.height = `${r}%`;
+    }
+
+    // ==========================================
+    // カット編集・タイムライン操作
+    // ==========================================
+    function getPixelsPerSecond() {
+      const zoom = parseInt(document.getElementById('zoomSlider').value) || 10;
+      // 4時間(14400s)でも全体が見渡せるスケールから、1秒単位の拡大まで対応
+      const baseScale = 1200 / Math.max(60, state.totalDuration);
+      return baseScale * (zoom / 5);
+    }
+
+    function zoomToFit() {
+      document.getElementById('zoomSlider').value = 5;
+      renderTimeline();
+    }
+
+    function setTool(tool) {
+      state.currentTool = tool;
+      document.getElementById('toolSelectBtn').className = tool === 'select'
+        ? 'px-2 py-0.5 rounded bg-blue-600 text-white font-bold'
+        : 'px-2 py-0.5 rounded bg-zinc-800 text-zinc-300 hover:bg-zinc-700';
+      document.getElementById('toolRazorBtn').className = tool === 'razor'
+        ? 'px-2 py-0.5 rounded bg-pink-600 text-white font-bold'
+        : 'px-2 py-0.5 rounded bg-zinc-800 text-zinc-300 hover:bg-zinc-700';
+    }
+
+    function markInPoint() {
+      // 現在位置から30秒間の新しい切り抜き区間を追加
+      const start = Math.round(state.currentTime * 10) / 10;
+      const end = Math.min(state.totalDuration, start + 30);
+      const id = 'clip_' + Date.now();
+      state.clips.push({ id, start, end, label: `切り抜き ${state.clips.length + 1}` });
+      state.selectedClipId = id;
+      renderTimeline();
+    }
+
+    function markOutPoint() {
+      const clip = state.clips.find(c => c.id === state.selectedClipId);
+      if (!clip) return;
+      if (state.currentTime > clip.start + 0.5) {
+        clip.end = Math.round(state.currentTime * 10) / 10;
+        renderTimeline();
+      }
+    }
+
+    function splitAtPlayhead() {
+      splitClipAtTime(state.currentTime);
+    }
+
+    function splitClipAtTime(t) {
+      const idx = state.clips.findIndex(c => t > c.start + 0.2 && t < c.end - 0.2);
+      if (idx === -1) return;
+      const target = state.clips[idx];
+      const leftClip = { id: 'clip_' + Date.now() + '_a', start: target.start, end: Math.round(t * 10) / 10, label: target.label };
+      const rightClip = { id: 'clip_' + Date.now() + '_b', start: Math.round(t * 10) / 10, end: target.end, label: target.label + ' (後半)' };
+      state.clips.splice(idx, 1, leftClip, rightClip);
+      state.selectedClipId = rightClip.id;
+      renderTimeline();
+    }
+
+    function deleteSelectedClip() {
+      if (state.clips.length <= 1) {
+        alert('最低1つの切り抜き区間が必要です。');
+        return;
+      }
+      state.clips = state.clips.filter(c => c.id !== state.selectedClipId);
+      state.selectedClipId = state.clips[0]?.id || null;
+      renderTimeline();
+    }
+
+    function handleTimelineClick(e) {
+      const scrollArea = document.getElementById('timelineScrollArea');
+      const rect = scrollArea.getBoundingClientRect();
+      const x = e.clientX - rect.left + scrollArea.scrollLeft;
+      const pxPerSec = getPixelsPerSecond();
+      const clickedTime = Math.max(0, Math.min(state.totalDuration, x / pxPerSec));
+
+      if (state.currentTool === 'razor') {
+        splitClipAtTime(clickedTime);
+      } else {
+        seekTo(clickedTime);
+      }
+    }
+
+    function renderTimeline() {
+      const pxPerSec = getPixelsPerSecond();
+      const totalWidth = Math.max(1000, state.totalDuration * pxPerSec);
+      document.getElementById('timelineContent').style.width = `${totalWidth}px`;
+
+      // ルーラー描画
+      const ruler = document.getElementById('timeRuler');
+      ruler.innerHTML = '';
+      const stepSec = pxPerSec > 10 ? 5 : pxPerSec > 2 ? 30 : pxPerSec > 0.4 ? 300 : 900;
+      for (let t = 0; t <= state.totalDuration; t += stepSec) {
+        const tick = document.createElement('div');
+        tick.className = 'absolute top-0 bottom-0 border-l border-zinc-700 pl-1 text-[9px] font-mono text-zinc-400 pointer-events-none';
+        tick.style.left = `${t * pxPerSec}px`;
+        tick.textContent = formatHMS(t);
+        ruler.appendChild(tick);
+      }
+
+      // V1 & A1 切り抜きクリップ描画
+      const trackV1 = document.getElementById('trackV1');
+      const trackA1 = document.getElementById('trackA1');
+      trackV1.innerHTML = '';
+      trackA1.innerHTML = '';
+
+      let totalKept = 0;
+      state.clips.sort((a, b) => a.start - b.start).forEach((clip) => {
+        totalKept += (clip.end - clip.start);
+        const left = clip.start * pxPerSec;
+        const width = Math.max(14, (clip.end - clip.start) * pxPerSec);
+        const isSelected = clip.id === state.selectedClipId;
+
+        const vEl = document.createElement('div');
+        vEl.className = `absolute top-1.5 bottom-1.5 rounded px-2 flex flex-col justify-center overflow-hidden cursor-pointer border ${
+          isSelected ? 'bg-blue-600/80 border-white text-white z-10' : 'bg-blue-900/70 border-blue-500/60 text-blue-100'
+        }`;
+        vEl.style.left = `${left}px`;
+        vEl.style.width = `${width}px`;
+        vEl.innerHTML = `
+          <div class="text-[10px] font-bold truncate">${clip.label}</div>
+          <div class="text-[9px] font-mono opacity-80 truncate">${formatHMS(clip.start)} - ${formatHMS(clip.end)}</div>
+        `;
+        vEl.onclick = (ev) => {
+          ev.stopPropagation();
+          if (state.currentTool === 'razor') {
+            handleTimelineClick(ev);
+          } else {
+            state.selectedClipId = clip.id;
             renderTimeline();
-            loadSelectedSubtitleIntoUI();
-            loadSelectedClipIntoUI();
-            requestAnimationFrame(mainRenderLoop);
+          }
+        };
+        trackV1.appendChild(vEl);
+
+        // A1 連動波形バー
+        const aEl = document.createElement('div');
+        aEl.className = `absolute top-1.5 bottom-1.5 rounded px-2 flex items-center text-[9px] font-mono waveform-bg border ${
+          state.muteA1 ? 'bg-zinc-800/50 border-zinc-700 text-zinc-500' : 'bg-emerald-900/60 border-emerald-500/50 text-emerald-200'
+        }`;
+        aEl.style.left = `${left}px`;
+        aEl.style.width = `${width}px`;
+        aEl.textContent = 'A1 Audio';
+        trackA1.appendChild(aEl);
+      });
+
+      document.getElementById('activeClipDuration').textContent = formatHMS(totalKept);
+
+      // T1 テロップトラック描画
+      const trackT1 = document.getElementById('trackT1');
+      trackT1.innerHTML = '';
+      const binSubList = document.getElementById('binSubList');
+      binSubList.innerHTML = '';
+      document.getElementById('subCount').textContent = state.subtitles.length;
+
+      state.subtitles.forEach((sub) => {
+        const left = sub.start * pxPerSec;
+        const width = Math.max(16, (sub.end - sub.start) * pxPerSec);
+        const isSel = sub.id === state.selectedSubId;
+
+        const tEl = document.createElement('div');
+        tEl.className = `absolute top-1.5 bottom-1.5 rounded px-1.5 flex items-center text-[10px] font-bold truncate cursor-pointer border ${
+          isSel ? 'bg-pink-600 border-white text-white z-10' : 'bg-pink-900/75 border-pink-500/60 text-pink-100'
+        }`;
+        tEl.style.left = `${left}px`;
+        tEl.style.width = `${width}px`;
+        tEl.textContent = sub.text;
+        tEl.onclick = (ev) => {
+          ev.stopPropagation();
+          selectSubtitle(sub.id);
+          seekTo(sub.start);
+        };
+        trackT1.appendChild(tEl);
+
+        // 左ビン一覧にも表示
+        const item = document.createElement('div');
+        item.className = `p-1.5 rounded text-[10px] cursor-pointer flex justify-between items-center ${
+          isSel ? 'bg-pink-950/60 border border-pink-500/50 text-white' : 'bg-zinc-900 hover:bg-zinc-800 text-zinc-300'
+        }`;
+        item.innerHTML = `<span class="truncate flex-1">${sub.text}</span><span class="font-mono text-zinc-500 ml-1">${formatHMS(sub.start)}</span>`;
+        item.onclick = () => { selectSubtitle(sub.id); seekTo(sub.start); };
+        binSubList.appendChild(item);
+      });
+
+      updateTimecodeUI();
+    }
+
+    // ==========================================
+    // テロップ & 音声インスペクタ操作
+    // ==========================================
+    function switchInspectorTab(tab) {
+      document.getElementById('panelGraphics').classList.toggle('hidden', tab !== 'graphics');
+      document.getElementById('panelSound').classList.toggle('hidden', tab !== 'sound');
+      document.getElementById('tabGraphics').className = tab === 'graphics'
+        ? 'px-2.5 py-1 rounded text-[11px] font-bold bg-zinc-800 text-pink-400'
+        : 'px-2.5 py-1 rounded text-[11px] font-bold text-zinc-400 hover:text-zinc-200';
+      document.getElementById('tabSound').className = tab === 'sound'
+        ? 'px-2.5 py-1 rounded text-[11px] font-bold bg-zinc-800 text-emerald-400'
+        : 'px-2.5 py-1 rounded text-[11px] font-bold text-zinc-400 hover:text-zinc-200';
+    }
+
+    function addSubtitleAtCurrentTime() {
+      const id = 'sub_' + Date.now();
+      const start = Math.round(state.currentTime * 10) / 10;
+      const end = Math.min(state.totalDuration, start + 4);
+      state.subtitles.push({
+        id,
+        start,
+        end,
+        text: '新しいテロップ',
+        color: '#ff69b4',
+        size: 42,
+        bottomPct: 14
+      });
+      selectSubtitle(id);
+      renderTimeline();
+    }
+
+    function selectSubtitle(id) {
+      state.selectedSubId = id;
+      const sub = state.subtitles.find(s => s.id === id);
+      if (!sub) return;
+      document.getElementById('subTextInput').value = sub.text;
+      document.getElementById('subStartInput').value = sub.start;
+      document.getElementById('subEndInput').value = sub.end;
+      document.getElementById('subSizeInput').value = sub.size;
+      document.getElementById('subSizeVal').textContent = sub.size;
+      document.getElementById('subPosInput').value = sub.bottomPct;
+      document.getElementById('subPosVal').textContent = sub.bottomPct;
+      renderTimeline();
+    }
+
+    function updateSelectedSubtitle() {
+      const sub = state.subtitles.find(s => s.id === state.selectedSubId);
+      if (!sub) return;
+      sub.text = document.getElementById('subTextInput').value;
+      sub.start = parseFloat(document.getElementById('subStartInput').value) || 0;
+      sub.end = Math.max(sub.start + 0.2, parseFloat(document.getElementById('subEndInput').value) || sub.start + 1);
+      sub.size = parseInt(document.getElementById('subSizeInput').value) || 42;
+      sub.bottomPct = parseInt(document.getElementById('subPosInput').value) || 14;
+      document.getElementById('subSizeVal').textContent = sub.size;
+      document.getElementById('subPosVal').textContent = sub.bottomPct;
+      renderTimeline();
+    }
+
+    function setSubColor(hex) {
+      const sub = state.subtitles.find(s => s.id === state.selectedSubId);
+      if (!sub) return;
+      sub.color = hex;
+      updateTimecodeUI();
+    }
+
+    function deleteSelectedSubtitle() {
+      state.subtitles = state.subtitles.filter(s => s.id !== state.selectedSubId);
+      state.selectedSubId = state.subtitles[0]?.id || null;
+      renderTimeline();
+    }
+
+    function updateAudioSettings() {
+      const mainVol = parseInt(document.getElementById('mainVolInput').value) || 100;
+      const bgmVol = parseInt(document.getElementById('bgmVolInput').value) || 25;
+      document.getElementById('mainVolVal').textContent = `${mainVol}%`;
+      document.getElementById('bgmVolVal').textContent = `${bgmVol}%`;
+      videoEl.volume = Math.min(1, mainVol / 100);
+      bgmEl.volume = Math.min(1, bgmVol / 100);
+    }
+
+    function toggleMute(track) {
+      if (track === 'a1') {
+        state.muteA1 = !state.muteA1;
+        videoEl.muted = state.muteA1;
+        document.getElementById('muteA1Btn').classList.toggle('bg-red-600', state.muteA1);
+      } else {
+        state.muteA2 = !state.muteA2;
+        bgmEl.muted = state.muteA2;
+        document.getElementById('muteA2Btn').classList.toggle('bg-red-600', state.muteA2);
+      }
+      renderTimeline();
+    }
+
+    function setAspectRatio(ratio) {
+      state.aspectRatio = ratio;
+      const frame = document.getElementById('monitorFrame');
+      if (ratio === '9:16') {
+        frame.style.aspectRatio = '9 / 16';
+        document.getElementById('btnRatio916').className = 'px-2 py-0.5 rounded text-[10px] font-bold bg-pink-600 text-white';
+        document.getElementById('btnRatio169').className = 'px-2 py-0.5 rounded text-[10px] font-bold bg-zinc-800 text-zinc-400';
+      } else {
+        frame.style.aspectRatio = '16 / 9';
+        document.getElementById('btnRatio169').className = 'px-2 py-0.5 rounded text-[10px] font-bold bg-pink-600 text-white';
+        document.getElementById('btnRatio916').className = 'px-2 py-0.5 rounded text-[10px] font-bold bg-zinc-800 text-zinc-400';
+      }
+    }
+
+    // ==========================================
+    // サーバー設定 & JSON軽量書き出し連携
+    // ==========================================
+    function toggleServerModal() {
+      const m = document.getElementById('serverModal');
+      m.classList.toggle('hidden');
+      m.classList.toggle('flex');
+    }
+
+    function saveServerSettings() {
+      const r = document.getElementById('routerUrlInput').value.trim();
+      const c = document.getElementById('colabUrlInput').value.trim();
+      localStorage.setItem('nle_router_url', r);
+      localStorage.setItem('nle_colab_url', c);
+      updateServerIndicator();
+      toggleServerModal();
+    }
+
+    function updateServerIndicator() {
+      const c = document.getElementById('colabUrlInput').value.trim();
+      const dot = document.getElementById('serverDot');
+      dot.className = c ? 'w-2 h-2 rounded-full bg-emerald-400' : 'w-2 h-2 rounded-full bg-amber-400';
+    }
+
+    function closeExportModal() {
+      document.getElementById('exportModal').classList.add('hidden');
+      document.getElementById('exportModal').classList.remove('flex');
+    }
+
+    async function exportViaColabDrive() {
+      const routerUrl = document.getElementById('routerUrlInput').value.trim();
+      const colabUrl = document.getElementById('colabUrlInput').value.trim();
+
+      if (!colabUrl) {
+        alert('右上の「サーバー設定」から Google Colab (ngrok) のURLを設定してください。');
+        toggleServerModal();
+        return;
+      }
+
+      // 4時間の動画本体は送らず、軽量な編集指示JSON（数KB）のみを構築
+      const editProjectPayload = {
+        mode: "google_drive_direct",
+        drive_video_path: state.driveVideoPath,
+        drive_bgm_path: document.getElementById('driveBgmPath').value.trim() || null,
+        aspect_ratio: state.aspectRatio,
+        clips: state.clips.map(c => ({ start: c.start, end: c.end })),
+        subtitles: state.subtitles.map(s => ({
+          start: s.start,
+          end: s.end,
+          text: s.text,
+          color: s.color,
+          size: s.size,
+          bottom_pct: s.bottomPct
+        })),
+        audio: {
+          main_volume: state.muteA1 ? 0 : (parseInt(document.getElementById('mainVolInput').value) || 100) / 100,
+          bgm_volume: state.muteA2 ? 0 : (parseInt(document.getElementById('bgmVolInput').value) || 25) / 100,
+          bgm_fade_in: parseFloat(document.getElementById('bgmFadeIn').value) || 0,
+          bgm_fade_out: parseFloat(document.getElementById('bgmFadeOut').value) || 0
+        },
+        options: {
+          do_jetcut: document.getElementById('optJetcut').checked,
+          auto_whisper: document.getElementById('optAutoWhisper').checked
+        }
+      };
+
+      const modal = document.getElementById('exportModal');
+      const spinner = document.getElementById('exportSpinner');
+      const resultArea = document.getElementById('exportResultArea');
+      const statusText = document.getElementById('exportStatusText');
+
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      spinner.classList.remove('hidden');
+      resultArea.classList.add('hidden');
+      statusText.textContent = '軽量編集データ (JSON) を送信し、ColabでGoogleドライブ動画を高速シーク書き出し中...';
+
+      try {
+        const endpoint = routerUrl ? routerUrl : colabUrl;
+        const headers = {
+          'Content-Type': 'application/json',
+          'ngrok-skip-browser-warning': 'true'
+        };
+        if (routerUrl) {
+          headers['X-Target-GPU-URL'] = colabUrl;
+        }
+
+        const response = await fetch(endpoint, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify(editProjectPayload)
         });
 
-        function getSequenceDuration() {
-            let total = 0;
-            for (const c of state.clips) {
-                total += (c.sourceOut - c.sourceIn) / (c.speed || 1);
-            }
-            return Math.max(total, 1.0);
-        }
-
-        // Convert timeline playhead time -> active clip & source video timestamp
-        function getClipAtTimelineTime(t) {
-            let acc = 0;
-            for (const clip of state.clips) {
-                const dur = (clip.sourceOut - clip.sourceIn) / (clip.speed || 1);
-                if (t >= acc && t <= acc + dur + 0.001) {
-                    const offsetInClip = (t - acc) * (clip.speed || 1);
-                    return {
-                        clip,
-                        timelineStart: acc,
-                        timelineEnd: acc + dur,
-                        sourceTime: clip.sourceIn + offsetInClip
-                    };
-                }
-                acc += dur;
-            }
-            return null;
-        }
-
-        // =========================================================================
-        // 3. FILE UPLOAD & SAMPLE PROJECT LOADER
-        // =========================================================================
-        function handleVideoFileUpload(event) {
-            const file = event.target.files[0];
-            if (!file) return;
-
-            state.sourceVideoFile = file;
-            state.sourceVideoName = file.name;
-            state.useDemoSynthVideo = false;
-
-            const url = URL.createObjectURL(file);
-            videoEl.src = url;
-            videoEl.load();
-
-            videoEl.onloadedmetadata = () => {
-                const dur = videoEl.duration || 15.0;
-                state.sourceDuration = dur;
-                state.clips = [
-                    { id: 'c_' + Date.now(), name: file.name.slice(0, 16), sourceIn: 0, sourceOut: Number(dur.toFixed(2)), scale: 100, speed: 1.0 }
-                ];
-                state.selectedClipId = state.clips[0].id;
-                state.playhead = 0;
-                document.getElementById('monitorSourceLabel').textContent = file.name;
-                document.getElementById('sourceResolutionInfo').textContent = `${videoEl.videoWidth || 1080}x${videoEl.videoHeight || 1920}`;
-                renderProjectBin();
-                renderTimeline();
-                loadSelectedClipIntoUI();
-            };
-        }
-
-        function handleBgmFileUpload(event) {
-            const file = event.target.files[0];
-            if (!file) return;
-            state.bgmFile = file;
-            state.bgmName = file.name;
-            state.useSynthBgm = false;
-            document.getElementById('synthBgmBadge').textContent = 'カスタムBGM';
-
-            const url = URL.createObjectURL(file);
-            bgmEl.src = url;
-            bgmEl.load();
-            renderProjectBin();
-            renderTimeline();
-        }
-
-        function toggleSynthBgm() {
-            state.useSynthBgm = !state.useSynthBgm;
-            const badge = document.getElementById('synthBgmBadge');
-            badge.textContent = state.useSynthBgm ? '内蔵BGM: ON' : '内蔵BGM: OFF';
-            renderProjectBin();
-        }
-
-        function loadDemoSampleProject() {
-            state.useDemoSynthVideo = true;
-            state.sourceVideoName = 'Demo_Stream_Highlight.mp4';
-            state.sourceDuration = 15.0;
-            state.clips = [
-                { id: 'c1', name: 'Intro_Hook', sourceIn: 0.0, sourceOut: 4.5, scale: 100, speed: 1.0 },
-                { id: 'c2', name: 'Main_Talk', sourceIn: 5.5, sourceOut: 11.0, scale: 112, speed: 1.0 },
-                { id: 'c3', name: 'Punchline_End', sourceIn: 11.5, sourceOut: 15.0, scale: 125, speed: 1.0 }
-            ];
-            state.selectedClipId = 'c1';
-            state.subtitles = [
-                { id: 's1', start: 0.3, end: 4.2, text: 'まさかの神展開に!?\n切り抜きハイライト！', colorPreset: 'pink', fontSize: 68, outline: 14, yPos: 82 },
-                { id: 's2', start: 4.7, end: 9.8, text: 'ここをハサミツール[C]で\n自由に分割カットできます', colorPreset: 'yellow', fontSize: 64, outline: 14, yPos: 82 },
-                { id: 's3', start: 10.1, end: 13.4, text: 'BGMやテロップ色も\nリアルタイムに反映！', colorPreset: 'cyan', fontSize: 68, outline: 14, yPos: 82 }
-            ];
-            state.selectedSubtitleId = 's1';
-            state.playhead = 0;
-            renderProjectBin();
-            renderTimeline();
-            loadSelectedSubtitleIntoUI();
-            loadSelectedClipIntoUI();
-        }
-
-        // =========================================================================
-        // 4. PROGRAM MONITOR RENDERING (Video + KeiFont Subtitles + Synth Demo)
-        // =========================================================================
-        function mainRenderLoop(now) {
-            const dt = (now - lastFrameTimestamp) / 1000;
-            lastFrameTimestamp = now;
-
-            const totalDur = getSequenceDuration();
-
-            if (state.isPlaying) {
-                state.playhead += dt;
-                if (state.playhead >= totalDur) {
-                    state.playhead = 0;
-                    pausePlayback();
-                }
-                syncMediaElementsToPlayhead();
-                triggerDemoSynthAudioStep(now);
-            }
-
-            drawProgramMonitorCanvas();
-            updateTimecodeUI(totalDur);
-            updateAudioMeters();
-            updatePlayheadDOM();
-
-            requestAnimationFrame(mainRenderLoop);
-        }
-
-        function syncMediaElementsToPlayhead() {
-            const active = getClipAtTimelineTime(state.playhead);
-            if (!state.useDemoSynthVideo && active && videoEl.readyState >= 2) {
-                videoEl.playbackRate = active.clip.speed || 1.0;
-                videoEl.muted = state.muteA1;
-                videoEl.volume = Math.min(1, state.mainAudioVolume);
-                if (Math.abs(videoEl.currentTime - active.sourceTime) > 0.25) {
-                    videoEl.currentTime = active.sourceTime;
-                }
-                if (videoEl.paused && state.isPlaying) videoEl.play().catch(() => {});
-            }
-
-            if (!state.useSynthBgm && state.bgmFile && bgmEl.readyState >= 2) {
-                bgmEl.muted = state.muteA2;
-                bgmEl.volume = calculateBgmEnvelopeGain(state.playhead);
-                if (bgmEl.paused && state.isPlaying) bgmEl.play().catch(() => {});
-            }
-        }
-
-        function calculateBgmEnvelopeGain(t) {
-            if (state.muteA2) return 0;
-            const total = getSequenceDuration();
-            let gain = state.bgmVolume;
-            if (state.bgmFadeIn > 0 && t < state.bgmFadeIn) {
-                gain *= (t / state.bgmFadeIn);
-            }
-            if (state.bgmFadeOut > 0 && t > total - state.bgmFadeOut) {
-                gain *= Math.max(0, (total - t) / state.bgmFadeOut);
-            }
-            return Math.max(0, Math.min(1, gain));
-        }
-
-        function drawProgramMonitorCanvas() {
-            const w = canvas.width;
-            const h = canvas.height;
-            ctx.clearRect(0, 0, w, h);
-
-            const active = getClipAtTimelineTime(state.playhead);
-            const scaleFactor = active ? (active.clip.scale || 100) / 100 : 1.0;
-
-            ctx.save();
-            ctx.translate(w / 2, h / 2);
-            ctx.scale(scaleFactor, scaleFactor);
-            ctx.translate(-w / 2, -h / 2);
-
-            if (!state.useDemoSynthVideo && videoEl.readyState >= 2) {
-                // Draw uploaded video center-cropped or fitted
-                const vw = videoEl.videoWidth || 1280;
-                const vh = videoEl.videoHeight || 720;
-                const scale = Math.max(w / vw, h / vh);
-                const drawW = vw * scale;
-                const drawH = vh * scale;
-                const dx = (w - drawW) / 2;
-                const dy = (h - drawH) / 2;
-                ctx.drawImage(videoEl, dx, dy, drawW, drawH);
-            } else {
-                // Draw Animated High-Tech Studio Scene for immediate testing
-                drawSynthesizedDemoFrame(ctx, w, h, active ? active.sourceTime : state.playhead, active ? active.clip : null);
-            }
-            ctx.restore();
-
-            // Render Active Subtitles ("KeiFont / けいふぉんと風" Heavy Outline Style)
-            const activeSubs = state.subtitles.filter(s => state.playhead >= s.start && state.playhead <= s.end);
-            for (const sub of activeSubs) {
-                drawKeiFontSubtitle(ctx, w, h, sub);
-            }
-        }
-
-        function drawSynthesizedDemoFrame(ctx, w, h, srcTime, clip) {
-            // Dynamic studio background gradient
-            const hue = Math.floor((srcTime * 28) % 360);
-            const grad = ctx.createLinearGradient(0, 0, w, h);
-            grad.addColorStop(0, `hsl(${hue}, 45%, 16%)`);
-            grad.addColorStop(0.5, `hsl(${(hue + 40) % 360}, 50%, 10%)`);
-            grad.addColorStop(1, '#09090d');
-            ctx.fillStyle = grad;
-            ctx.fillRect(0, 0, w, h);
-
-            // Grid lines
-            ctx.strokeStyle = 'rgba(255,255,255,0.06)';
-            ctx.lineWidth = 2;
-            const step = 90;
-            const offset = (srcTime * 60) % step;
-            for (let x = -step; x < w + step; x += step) {
-                ctx.beginPath();
-                ctx.moveTo(x + offset, 0);
-                ctx.lineTo(x + offset, h);
-                ctx.stroke();
-            }
-            for (let y = -step; y < h + step; y += step) {
-                ctx.beginPath();
-                ctx.moveTo(0, y + offset);
-                ctx.lineTo(w, y + offset);
-                ctx.stroke();
-            }
-
-            // Center Avatar / Streamer Silhouette Pulse
-            const pulse = 1 + Math.sin(srcTime * 8) * 0.06;
-            ctx.save();
-            ctx.translate(w / 2, h * 0.44);
-            ctx.scale(pulse, pulse);
-
-            // Neon Ring
-            ctx.beginPath();
-            ctx.arc(0, 0, Math.min(w, h) * 0.22, 0, Math.PI * 2);
-            ctx.strokeStyle = '#2d8ceb';
-            ctx.lineWidth = 10;
-            ctx.shadowColor = '#2d8ceb';
-            ctx.shadowBlur = 30;
-            ctx.stroke();
-
-            // Inner Circle
-            ctx.fillStyle = 'rgba(20, 24, 34, 0.85)';
-            ctx.fill();
-
-            // Clip Label & Source Timestamp
-            ctx.shadowBlur = 0;
-            ctx.fillStyle = '#ffffff';
-            ctx.font = '900 42px "Inter", "Noto Sans JP", sans-serif';
-            ctx.textAlign = 'center';
-            ctx.fillText(clip ? clip.name : 'DEMO SCENE', 0, -10);
-
-            ctx.fillStyle = '#38bdf8';
-            ctx.font = '700 32px "JetBrains Mono", monospace';
-            ctx.fillText(`SRC: ${srcTime.toFixed(2)}s`, 0, 42);
-            ctx.restore();
-
-            // Top Left Camera REC Overlay
-            ctx.fillStyle = 'rgba(0,0,0,0.55)';
-            ctx.fillRect(40, 40, 280, 62);
-            ctx.beginPath();
-            ctx.arc(75, 71, 12, 0, Math.PI * 2);
-            ctx.fillStyle = Math.floor(srcTime * 2) % 2 === 0 ? '#ef4444' : '#7f1d1d';
-            ctx.fill();
-            ctx.fillStyle = '#e4e4e7';
-            ctx.font = '700 26px "JetBrains Mono", monospace';
-            ctx.textAlign = 'left';
-            ctx.fillText('CAM 01 • LIVE', 102, 80);
-        }
-
-        function drawKeiFontSubtitle(ctx, w, h, sub) {
-            const preset = COLOR_PRESETS[sub.colorPreset] || COLOR_PRESETS.pink;
-            const fontSize = sub.fontSize || 68;
-            const outlineWidth = sub.outline || 14;
-            const yCenter = (h * (sub.yPos || 82)) / 100;
-
-            ctx.save();
-            ctx.font = `900 ${fontSize}px "M PLUS Rounded 1c", "Hiragino Maru Gothic ProN", "Noto Sans JP", sans-serif`;
-            ctx.textAlign = 'center';
-            ctx.textBaseline = 'middle';
-            ctx.lineJoin = 'round';
-            ctx.miterLimit = 2;
-
-            const lines = (sub.text || '').split('\n');
-            const lineHeight = fontSize * 1.22;
-            const startY = yCenter - ((lines.length - 1) * lineHeight) / 2;
-
-            lines.forEach((line, idx) => {
-                const y = startY + idx * lineHeight;
-
-                // Outer Drop Shadow
-                ctx.save();
-                ctx.strokeStyle = 'rgba(0,0,0,0.75)';
-                ctx.lineWidth = outlineWidth + 6;
-                ctx.strokeText(line, w / 2, y + 5);
-                ctx.restore();
-
-                // Thick Black Outline
-                ctx.strokeStyle = preset.stroke;
-                ctx.lineWidth = outlineWidth * 1.4;
-                ctx.strokeText(line, w / 2, y);
-
-                // Inner White Highlight Rim (Pop effect)
-                ctx.strokeStyle = preset.fill;
-                ctx.lineWidth = 2;
-                ctx.fillStyle = preset.fill;
-                ctx.fillText(line, w / 2, y);
-            });
-
-            ctx.restore();
-        }
-
-        // =========================================================================
-        // 5. PLAYBACK, CUTTING (RAZOR), AND SUBTITLE EDITING
-        // =========================================================================
-        function togglePlayPause() {
-            if (state.isPlaying) {
-                pausePlayback();
-            } else {
-                startPlayback();
-            }
-        }
-
-        function startPlayback() {
-            if (state.playhead >= getSequenceDuration() - 0.05) {
-                state.playhead = 0;
-            }
-            if (!audioCtx) {
-                const AudioContext = window.AudioContext || window.webkitAudioContext;
-                audioCtx = new AudioContext();
-            }
-            if (audioCtx && audioCtx.state === 'suspended') {
-                audioCtx.resume();
-            }
-            state.isPlaying = true;
-            document.getElementById('playPauseIcon').className = 'fa-solid fa-pause';
-            syncMediaElementsToPlayhead();
-        }
-
-        function pausePlayback() {
-            state.isPlaying = false;
-            document.getElementById('playPauseIcon').className = 'fa-solid fa-play';
-            videoEl.pause();
-            bgmEl.pause();
-        }
-
-        function seekToTime(t) {
-            const total = getSequenceDuration();
-            state.playhead = Math.max(0, Math.min(total, t));
-            if (!state.useDemoSynthVideo && videoEl.readyState >= 2) {
-                const active = getClipAtTimelineTime(state.playhead);
-                if (active) videoEl.currentTime = active.sourceTime;
-            }
-            drawProgramMonitorCanvas();
-            updateTimecodeUI(total);
-            updatePlayheadDOM();
-        }
-
-        function stepFrame(deltaSec) {
-            pausePlayback();
-            seekToTime(state.playhead + deltaSec);
-        }
-
-        // Split the V1 Video Clip at the exact playhead position (or clicked time)
-        function splitClipAtPlayhead(targetTime = null) {
-            const cutTime = targetTime !== null ? targetTime : state.playhead;
-            let acc = 0;
-
-            for (let i = 0; i < state.clips.length; i++) {
-                const clip = state.clips[i];
-                const dur = (clip.sourceOut - clip.sourceIn) / (clip.speed || 1);
-                if (cutTime > acc + 0.15 && cutTime < acc + dur - 0.15) {
-                    const offsetSource = (cutTime - acc) * (clip.speed || 1);
-                    const splitPointSource = Number((clip.sourceIn + offsetSource).toFixed(2));
-
-                    const secondHalf = {
-                        id: 'c_' + Date.now() + '_' + Math.floor(Math.random() * 999),
-                        name: clip.name + '_B',
-                        sourceIn: splitPointSource,
-                        sourceOut: clip.sourceOut,
-                        scale: clip.scale,
-                        speed: clip.speed
-                    };
-                    clip.sourceOut = splitPointSource;
-                    state.clips.splice(i + 1, 0, secondHalf);
-                    state.selectedClipId = secondHalf.id;
-
-                    renderProjectBin();
-                    renderTimeline();
-                    loadSelectedClipIntoUI();
-                    return;
-                }
-                acc += dur;
-            }
-        }
-
-        // Auto Jet-Cut Simulation: Splits and trims out pauses
-        function AutoJetCutSilence() {
-            if (state.clips.length === 1) {
-                const c = state.clips[0];
-                const total = c.sourceOut - c.sourceIn;
-                if (total > 4) {
-                    const p1 = Number((c.sourceIn + total * 0.3).toFixed(2));
-                    const p2 = Number((c.sourceIn + total * 0.38).toFixed(2));
-                    const p3 = Number((c.sourceIn + total * 0.72).toFixed(2));
-                    const p4 = Number((c.sourceIn + total * 0.80).toFixed(2));
-                    state.clips = [
-                        { id: 'jc1', name: 'JetCut_01', sourceIn: c.sourceIn, sourceOut: p1, scale: 100, speed: 1.0 },
-                        { id: 'jc2', name: 'JetCut_02', sourceIn: p2, sourceOut: p3, scale: 110, speed: 1.0 },
-                        { id: 'jc3', name: 'JetCut_03', sourceIn: p4, sourceOut: c.sourceOut, scale: 120, speed: 1.0 }
-                    ];
-                    state.selectedClipId = 'jc1';
-                    state.playhead = 0;
-                    renderProjectBin();
-                    renderTimeline();
-                    loadSelectedClipIntoUI();
-                }
-            } else {
-                splitClipAtPlayhead();
-            }
-        }
-
-        function deleteSelectedVideoClip() {
-            if (state.clips.length <= 1) return; // Keep at least 1 clip
-            const idx = state.clips.findIndex(c => c.id === state.selectedClipId);
-            if (idx !== -1) {
-                state.clips.splice(idx, 1);
-                state.selectedClipId = state.clips[Math.max(0, idx - 1)].id;
-                state.playhead = Math.min(state.playhead, getSequenceDuration());
-                renderProjectBin();
-                renderTimeline();
-                loadSelectedClipIntoUI();
-            }
-        }
-
-        function deleteSelectedItem() {
-            // If subtitle tab is active and a subtitle is selected, or if video clip is selected
-            const subPanelVisible = !document.getElementById('inspectorSubPanel').classList.contains('hidden');
-            if (subPanelVisible && state.selectedSubtitleId) {
-                deleteSelectedSubtitle();
-            } else {
-                deleteSelectedVideoClip();
-            }
-        }
-
-        // Subtitle Operations
-        function addSubtitleAtPlayhead(atTime = null) {
-            const start = Number((atTime !== null ? atTime : state.playhead).toFixed(2));
-            const end = Number(Math.min(getSequenceDuration(), start + 2.8).toFixed(2));
-            const newSub = {
-                id: 'sub_' + Date.now(),
-                start,
-                end: Math.max(start + 0.8, end),
-                text: '新規テロップを入力',
-                colorPreset: 'pink',
-                fontSize: 68,
-                outline: 14,
-                yPos: 82
-            };
-            state.subtitles.push(newSub);
-            state.selectedSubtitleId = newSub.id;
-            switchInspectorTab('sub');
-            renderProjectBin();
-            renderTimeline();
-            loadSelectedSubtitleIntoUI();
-        }
-
-        function loadSelectedSubtitleIntoUI() {
-            const sub = state.subtitles.find(s => s.id === state.selectedSubtitleId) || state.subtitles[0];
-            if (!sub) return;
-            state.selectedSubtitleId = sub.id;
-
-            document.getElementById('subTextInput').value = sub.text;
-            document.getElementById('subStartInput').value = sub.start;
-            document.getElementById('subEndInput').value = sub.end;
-            document.getElementById('subSizeInput').value = sub.fontSize;
-            document.getElementById('subSizeVal').textContent = sub.fontSize + ' px';
-            document.getElementById('subOutlineInput').value = sub.outline;
-            document.getElementById('subOutlineVal').textContent = sub.outline + ' px';
-            document.getElementById('subYPosInput').value = sub.yPos;
-            document.getElementById('subYPosVal').textContent = sub.yPos + '%';
-
-            ['pink', 'yellow', 'white', 'cyan'].forEach(c => {
-                const btn = document.getElementById('colorBtn_' + c);
-                if (c === sub.colorPreset) {
-                    btn.className = 'p-1.5 rounded border-2 border-pr-blue bg-pr-blue/20 text-white font-bold flex items-center justify-center space-x-1.5';
-                } else {
-                    btn.className = 'p-1.5 rounded border border-pr-border bg-pr-panel text-zinc-300 font-bold flex items-center justify-center space-x-1.5';
-                }
-            });
-        }
-
-        function updateSelectedSubtitleFromUI() {
-            const sub = state.subtitles.find(s => s.id === state.selectedSubtitleId);
-            if (!sub) return;
-            sub.text = document.getElementById('subTextInput').value;
-            sub.start = Math.max(0, parseFloat(document.getElementById('subStartInput').value) || 0);
-            sub.end = Math.max(sub.start + 0.2, parseFloat(document.getElementById('subEndInput').value) || sub.start + 1);
-            sub.fontSize = parseInt(document.getElementById('subSizeInput').value) || 68;
-            sub.outline = parseInt(document.getElementById('subOutlineInput').value) || 14;
-            sub.yPos = parseInt(document.getElementById('subYPosInput').value) || 82;
-
-            document.getElementById('subSizeVal').textContent = sub.fontSize + ' px';
-            document.getElementById('subOutlineVal').textContent = sub.outline + ' px';
-            document.getElementById('subYPosVal').textContent = sub.yPos + '%';
-
-            renderProjectBin();
-            renderTimeline();
-        }
-
-        function setSubtitleColorPreset(preset) {
-            const sub = state.subtitles.find(s => s.id === state.selectedSubtitleId);
-            if (!sub) return;
-            sub.colorPreset = preset;
-            loadSelectedSubtitleIntoUI();
-            renderTimeline();
-        }
-
-        function duplicateSelectedSubtitle() {
-            const sub = state.subtitles.find(s => s.id === state.selectedSubtitleId);
-            if (!sub) return;
-            const dur = sub.end - sub.start;
-            const copy = {
-                ...sub,
-                id: 'sub_' + Date.now(),
-                start: Number((sub.end + 0.2).toFixed(2)),
-                end: Number((sub.end + 0.2 + dur).toFixed(2))
-            };
-            state.subtitles.push(copy);
-            state.selectedSubtitleId = copy.id;
-            loadSelectedSubtitleIntoUI();
-            renderProjectBin();
-            renderTimeline();
-        }
-
-        function deleteSelectedSubtitle() {
-            const idx = state.subtitles.findIndex(s => s.id === state.selectedSubtitleId);
-            if (idx !== -1) {
-                state.subtitles.splice(idx, 1);
-                state.selectedSubtitleId = state.subtitles[0] ? state.subtitles[0].id : null;
-                loadSelectedSubtitleIntoUI();
-                renderProjectBin();
-                renderTimeline();
-            }
-        }
-
-        // Clip Inspector UI Sync
-        function loadSelectedClipIntoUI() {
-            const clip = state.clips.find(c => c.id === state.selectedClipId) || state.clips[0];
-            if (!clip) return;
-            state.selectedClipId = clip.id;
-            document.getElementById('selectedClipNameLabel').textContent = clip.name;
-            document.getElementById('clipSourceInInput').value = clip.sourceIn;
-            document.getElementById('clipSourceOutInput').value = clip.sourceOut;
-            document.getElementById('clipScaleInput').value = clip.scale || 100;
-            document.getElementById('clipScaleVal').textContent = (clip.scale || 100) + '%';
-            document.getElementById('clipSpeedInput').value = clip.speed || 1.0;
-            document.getElementById('clipSpeedVal').textContent = (clip.speed || 1.0) + 'x';
-        }
-
-        function updateSelectedClipTrimFromUI() {
-            const clip = state.clips.find(c => c.id === state.selectedClipId);
-            if (!clip) return;
-            const newIn = Math.max(0, parseFloat(document.getElementById('clipSourceInInput').value) || 0);
-            const newOut = Math.max(newIn + 0.3, parseFloat(document.getElementById('clipSourceOutInput').value) || newIn + 1);
-            clip.sourceIn = Number(newIn.toFixed(2));
-            clip.sourceOut = Number(newOut.toFixed(2));
-            renderTimeline();
-        }
-
-        function updateSelectedClipTransformFromUI() {
-            const clip = state.clips.find(c => c.id === state.selectedClipId);
-            if (!clip) return;
-            clip.scale = parseInt(document.getElementById('clipScaleInput').value) || 100;
-            clip.speed = parseFloat(document.getElementById('clipSpeedInput').value) || 1.0;
-            document.getElementById('clipScaleVal').textContent = clip.scale + '%';
-            document.getElementById('clipSpeedVal').textContent = clip.speed + 'x';
-            renderTimeline();
-        }
-
-        // Audio Mix UI Sync
-        function updateAudioMixSettings() {
-            const mainVol = parseInt(document.getElementById('mainAudioVolSlider').value) || 0;
-            const bgmVol = parseInt(document.getElementById('bgmVolSlider').value) || 0;
-            state.mainAudioVolume = mainVol / 100;
-            state.bgmVolume = bgmVol / 100;
-            state.muteA1 = document.getElementById('muteMainAudioChk').checked;
-            state.muteA2 = document.getElementById('muteBgmChk').checked;
-            state.bgmFadeIn = parseFloat(document.getElementById('bgmFadeInSlider').value) || 0;
-            state.bgmFadeOut = parseFloat(document.getElementById('bgmFadeOutSlider').value) || 0;
-
-            const mainDb = mainVol === 0 ? '-∞' : (20 * Math.log10(mainVol / 100)).toFixed(1);
-            const bgmDb = bgmVol === 0 ? '-∞' : (20 * Math.log10(bgmVol / 100)).toFixed(1);
-            document.getElementById('mainAudioVolLabel').textContent = `${mainVol}% (${mainDb} dB)`;
-            document.getElementById('bgmVolLabel').textContent = `${bgmVol}% (${bgmDb} dB)`;
-            document.getElementById('bgmFadeInLabel').textContent = `${state.bgmFadeIn}s`;
-            document.getElementById('bgmFadeOutLabel').textContent = `${state.bgmFadeOut}s`;
-
-            syncTrackMuteButtons();
-            renderTimeline();
-        }
-
-        function toggleTrackMute(track) {
-            if (track === 'A1') {
-                state.muteA1 = !state.muteA1;
-                document.getElementById('muteMainAudioChk').checked = state.muteA1;
-            } else {
-                state.muteA2 = !state.muteA2;
-                document.getElementById('muteBgmChk').checked = state.muteA2;
-            }
-            syncTrackMuteButtons();
-        }
-
-        function syncTrackMuteButtons() {
-            const btnA1 = document.getElementById('trackMuteBtnA1');
-            const btnA2 = document.getElementById('trackMuteBtnA2');
-            btnA1.className = state.muteA1
-                ? 'w-5 h-5 rounded bg-red-600 text-white text-[10px] font-bold'
-                : 'w-5 h-5 rounded bg-pr-bg border border-pr-border text-[10px] font-bold text-zinc-400 hover:text-white';
-            btnA2.className = state.muteA2
-                ? 'w-5 h-5 rounded bg-red-600 text-white text-[10px] font-bold'
-                : 'w-5 h-5 rounded bg-pr-bg border border-pr-border text-[10px] font-bold text-zinc-400 hover:text-white';
-        }
-
-        // =========================================================================
-        // 6. MULTI-TRACK TIMELINE RENDERING & DRAG / RESIZE INTERACTION
-        // =========================================================================
-        function updateTimelineZoom(val) {
-            state.pixelsPerSecond = parseInt(val) || 55;
-            renderTimeline();
-        }
-
-        function renderTimeline() {
-            const pps = state.pixelsPerSecond;
-            const totalDur = getSequenceDuration();
-            const totalWidth = Math.max(950, Math.ceil((totalDur + 4) * pps));
-
-            const inner = document.getElementById('timelineInnerContent');
-            inner.style.width = totalWidth + 'px';
-
-            // 1. Draw Time Ruler
-            const rulerCanvas = document.getElementById('rulerCanvas');
-            rulerCanvas.width = totalWidth;
-            const rCtx = rulerCanvas.getContext('2d');
-            rCtx.clearRect(0, 0, totalWidth, 28);
-            rCtx.fillStyle = '#9ca3af';
-            rCtx.font = '500 10px "JetBrains Mono", monospace';
-
-            for (let s = 0; s <= Math.ceil(totalDur + 3); s++) {
-                const x = s * pps;
-                rCtx.strokeStyle = '#52525b';
-                rCtx.beginPath();
-                rCtx.moveTo(x, 15);
-                rCtx.lineTo(x, 28);
-                rCtx.stroke();
-                rCtx.fillText(formatShortTimecode(s), x + 3, 12);
-
-                // Half-second tick
-                rCtx.strokeStyle = '#3f3f46';
-                rCtx.beginPath();
-                rCtx.moveTo(x + pps / 2, 21);
-                rCtx.lineTo(x + pps / 2, 28);
-                rCtx.stroke();
-            }
-
-            // 2. Render Track T1 (Subtitles)
-            const t1 = document.getElementById('trackT1Container');
-            t1.innerHTML = '';
-            state.subtitles.forEach(sub => {
-                const left = sub.start * pps;
-                const width = Math.max(24, (sub.end - sub.start) * pps);
-                const el = document.createElement('div');
-                const isSel = sub.id === state.selectedSubtitleId;
-                el.className = `absolute top-1.5 bottom-1.5 rounded bg-pr-sub border border-pink-400/60 px-2 flex items-center overflow-hidden cursor-move text-[11px] font-semibold text-white shadow ${isSel ? 'clip-selected bg-pr-subSel' : ''}`;
-                el.style.left = left + 'px';
-                el.style.width = width + 'px';
-                el.innerHTML = `
-                    <div class="resize-handle-l" data-sub-id="${sub.id}" data-edge="left"></div>
-                    <span class="truncate pointer-events-none">${sub.text.replace(/\n/g, ' ')}</span>
-                    <div class="resize-handle-r" data-sub-id="${sub.id}" data-edge="right"></div>
-                `;
-                el.addEventListener('mousedown', (e) => handleSubtitleMouseDown(e, sub));
-                t1.appendChild(el);
-            });
-
-            // 3. Render Track V1 (Video Clips) & Track A1 (Audio Waveforms)
-            const v1 = document.getElementById('trackV1Container');
-            const a1 = document.getElementById('trackA1Container');
-            v1.innerHTML = '';
-            a1.innerHTML = '';
-
-            let accTime = 0;
-            state.clips.forEach((clip, idx) => {
-                const dur = (clip.sourceOut - clip.sourceIn) / (clip.speed || 1);
-                const left = accTime * pps;
-                const width = Math.max(22, dur * pps);
-                const isSel = clip.id === state.selectedClipId;
-
-                // Video Clip Block
-                const vClip = document.createElement('div');
-                vClip.className = `absolute top-1.5 bottom-1.5 rounded bg-pr-video border border-blue-400/40 px-2 flex flex-col justify-between py-1 overflow-hidden cursor-pointer ${isSel ? 'clip-selected bg-pr-videoSel' : ''}`;
-                vClip.style.left = left + 'px';
-                vClip.style.width = width + 'px';
-                vClip.innerHTML = `
-                    <div class="resize-handle-l" data-clip-id="${clip.id}" data-edge="left"></div>
-                    <div class="flex items-center justify-between text-[11px] font-semibold text-white pointer-events-none">
-                        <span class="truncate">${idx + 1}. ${clip.name}</span>
-                        <span class="text-[9px] font-mono bg-black/40 px-1 rounded">${clip.scale}%</span>
-                    </div>
-                    <div class="text-[9px] font-mono text-blue-200/80 pointer-events-none truncate">
-                        In: ${clip.sourceIn.toFixed(1)}s - Out: ${clip.sourceOut.toFixed(1)}s
-                    </div>
-                    <div class="resize-handle-r" data-clip-id="${clip.id}" data-edge="right"></div>
-                `;
-                vClip.addEventListener('mousedown', (e) => handleVideoClipMouseDown(e, clip, accTime));
-                v1.appendChild(vClip);
-
-                // Linked Audio A1 Waveform Block
-                const aClip = document.createElement('div');
-                aClip.className = `absolute top-1 bottom-1 rounded bg-pr-audio border border-emerald-500/40 overflow-hidden pointer-events-none ${state.muteA1 ? 'opacity-35' : ''}`;
-                aClip.style.left = left + 'px';
-                aClip.style.width = width + 'px';
-
-                const waveCanvas = document.createElement('canvas');
-                waveCanvas.width = Math.max(20, Math.floor(width));
-                waveCanvas.height = 38;
-                waveCanvas.className = 'w-full h-full block';
-                drawFakeWaveform(waveCanvas, '#36c275', clip.sourceIn * 13);
-                aClip.appendChild(waveCanvas);
-                a1.appendChild(aClip);
-
-                accTime += dur;
-            });
-
-            // 4. Render Track A2 (BGM Track with Fade-In/Out Envelope)
-            const a2 = document.getElementById('trackA2Container');
-            a2.innerHTML = '';
-            const bgmWidth = Math.max(40, totalDur * pps);
-            const bgmBlock = document.createElement('div');
-            bgmBlock.className = `absolute top-1 bottom-1 left-0 rounded bg-pr-bgm border border-purple-400/50 overflow-hidden cursor-pointer ${state.muteA2 ? 'opacity-35' : ''}`;
-            bgmBlock.style.width = bgmWidth + 'px';
-            bgmBlock.onclick = () => switchInspectorTab('sound');
-
-            const bgmCanvas = document.createElement('canvas');
-            bgmCanvas.width = Math.floor(bgmWidth);
-            bgmCanvas.height = 38;
-            bgmCanvas.className = 'w-full h-full block';
-            drawBgmWaveformAndEnvelope(bgmCanvas, totalDur);
-            bgmBlock.appendChild(bgmCanvas);
-
-            const bgmLabel = document.createElement('div');
-            bgmLabel.className = 'absolute top-0.5 left-2 text-[10px] font-semibold text-purple-100 pointer-events-none flex items-center space-x-2';
-            bgmLabel.innerHTML = `<i class="fa-solid fa-music"></i><span>${state.bgmName} (${Math.round(state.bgmVolume * 100)}%)</span>`;
-            bgmBlock.appendChild(bgmLabel);
-            a2.appendChild(bgmBlock);
-
-            document.getElementById('activeClipCountInfo').textContent = `V1: ${state.clips.length} clips`;
-            updatePlayheadDOM();
-        }
-
-        function drawFakeWaveform(cnv, color, seedOffset) {
-            const c = cnv.getContext('2d');
-            const w = cnv.width;
-            const h = cnv.height;
-            c.fillStyle = color;
-            const mid = h / 2;
-            for (let x = 0; x < w; x += 3) {
-                const n = Math.abs(Math.sin((x + seedOffset) * 0.23) * Math.cos((x + seedOffset) * 0.07));
-                const barH = Math.max(3, n * (h * 0.82) * state.mainAudioVolume);
-                c.fillRect(x, mid - barH / 2, 2, barH);
-            }
-        }
-
-        function drawBgmWaveformAndEnvelope(cnv, totalDur) {
-            const c = cnv.getContext('2d');
-            const w = cnv.width;
-            const h = cnv.height;
-            c.fillStyle = '#c45bcc';
-            const mid = h / 2;
-            for (let x = 0; x < w; x += 3) {
-                const n = 0.35 + Math.abs(Math.sin(x * 0.15)) * 0.55;
-                const barH = Math.max(3, n * (h * 0.75) * (state.bgmVolume * 1.8));
-                c.fillRect(x, mid - barH / 2, 2, barH);
-            }
-
-            // Draw Premiere-style Volume Envelope Curve (Fade-In / Fade-Out)
-            const fadeInPx = (state.bgmFadeIn / totalDur) * w;
-            const fadeOutPx = (state.bgmFadeOut / totalDur) * w;
-            const topY = h * (1 - Math.min(0.9, state.bgmVolume + 0.15));
-
-            c.strokeStyle = '#ffffff';
-            c.lineWidth = 1.5;
-            c.beginPath();
-            c.moveTo(0, h);
-            c.lineTo(Math.min(w / 2, fadeInPx), topY);
-            c.lineTo(Math.max(w / 2, w - fadeOutPx), topY);
-            c.lineTo(w, h);
-            c.stroke();
-        }
-
-        // Timeline Dragging & Razor Cutting Handlers
-        function handleVideoClipMouseDown(e, clip, clipTimelineStart) {
-            e.stopPropagation();
-            const edge = e.target.getAttribute('data-edge');
-
-            // If Razor Tool (C) is active, split the clip right where user clicked
-            if (state.activeTool === 'razor' && !edge) {
-                const rect = document.getElementById('timelineInnerContent').getBoundingClientRect();
-                const clickX = e.clientX - rect.left;
-                const clickTime = clickX / state.pixelsPerSecond;
-                seekToTime(clickTime);
-                splitClipAtPlayhead(clickTime);
-                return;
-            }
-
-            state.selectedClipId = clip.id;
-            loadSelectedClipIntoUI();
-            switchInspectorTab('clip');
-            renderTimeline();
-
-            if (edge) {
-                const startX = e.clientX;
-                const origIn = clip.sourceIn;
-                const origOut = clip.sourceOut;
-
-                const onMove = (ev) => {
-                    const dx = ev.clientX - startX;
-                    const dt = dx / state.pixelsPerSecond;
-                    if (edge === 'left') {
-                        clip.sourceIn = Number(Math.max(0, Math.min(origOut - 0.4, origIn + dt)).toFixed(2));
-                    } else {
-                        clip.sourceOut = Number(Math.max(origIn + 0.4, origOut + dt).toFixed(2));
-                    }
-                    loadSelectedClipIntoUI();
-                    renderTimeline();
-                };
-                const onUp = () => {
-                    window.removeEventListener('mousemove', onMove);
-                    window.removeEventListener('mouseup', onUp);
-                };
-                window.addEventListener('mousemove', onMove);
-                window.addEventListener('mouseup', onUp);
-            }
-        }
-
-        function handleSubtitleMouseDown(e, sub) {
-            e.stopPropagation();
-            state.selectedSubtitleId = sub.id;
-            loadSelectedSubtitleIntoUI();
-            switchInspectorTab('sub');
-            renderTimeline();
-
-            const edge = e.target.getAttribute('data-edge');
-            const startX = e.clientX;
-            const origStart = sub.start;
-            const origEnd = sub.end;
-            const dur = origEnd - origStart;
-
-            const onMove = (ev) => {
-                const dx = ev.clientX - startX;
-                const dt = dx / state.pixelsPerSecond;
-                if (edge === 'left') {
-                    sub.start = Number(Math.max(0, Math.min(origEnd - 0.3, origStart + dt)).toFixed(2));
-                } else if (edge === 'right') {
-                    sub.end = Number(Math.max(origStart + 0.3, origEnd + dt).toFixed(2));
-                } else {
-                    const newStart = Math.max(0, origStart + dt);
-                    sub.start = Number(newStart.toFixed(2));
-                    sub.end = Number((newStart + dur).toFixed(2));
-                }
-                loadSelectedSubtitleIntoUI();
-                renderTimeline();
-            };
-
-            const onUp = () => {
-                window.removeEventListener('mousemove', onMove);
-                window.removeEventListener('mouseup', onUp);
-                renderProjectBin();
-            };
-            window.addEventListener('mousemove', onMove);
-            window.addEventListener('mouseup', onUp);
-        }
-
-        function handleTrackT1Click(e) {
-            if (state.activeTool === 'text' && e.target.id === 'trackT1Container') {
-                const rect = document.getElementById('timelineInnerContent').getBoundingClientRect();
-                const clickTime = (e.clientX - rect.left) / state.pixelsPerSecond;
-                addSubtitleAtPlayhead(clickTime);
-            }
-        }
-
-        function setupTimelineScrubbing() {
-            const ruler = document.getElementById('timelineRuler');
-            let isScrubbing = false;
-
-            const scrubToEvent = (ev) => {
-                const rect = document.getElementById('timelineInnerContent').getBoundingClientRect();
-                const x = Math.max(0, ev.clientX - rect.left);
-                seekToTime(x / state.pixelsPerSecond);
-            };
-
-            ruler.addEventListener('mousedown', (e) => {
-                isScrubbing = true;
-                pausePlayback();
-                scrubToEvent(e);
-            });
-            window.addEventListener('mousemove', (e) => {
-                if (isScrubbing) scrubToEvent(e);
-            });
-            window.addEventListener('mouseup', () => {
-                isScrubbing = false;
-            });
-        }
-
-        // =========================================================================
-        // 7. PROJECT BIN, TOOLS, TIMECODE & AUDIO METER UI
-        // =========================================================================
-        function renderProjectBin() {
-            const vBin = document.getElementById('videoMediaBinList');
-            const aBin = document.getElementById('audioMediaBinList');
-            const sBin = document.getElementById('subtitleBinList');
-
-            vBin.innerHTML = `
-                <div class="flex items-center justify-between p-1.5 rounded hover:bg-pr-hover cursor-pointer text-zinc-200">
-                    <div class="flex items-center space-x-2 truncate">
-                        <i class="fa-solid fa-film text-pr-blue"></i>
-                        <span class="truncate">${state.sourceVideoName}</span>
-                    </div>
-                    <span class="text-[10px] font-mono text-zinc-400">${state.sourceDuration.toFixed(1)}s</span>
-                </div>
-            `;
-
-            aBin.innerHTML = `
-                <div onclick="switchInspectorTab('sound')" class="flex items-center justify-between p-1.5 rounded hover:bg-pr-hover cursor-pointer text-zinc-200">
-                    <div class="flex items-center space-x-2 truncate">
-                        <i class="fa-solid fa-waveform-lines text-purple-400"></i>
-                        <span class="truncate">${state.bgmName}</span>
-                    </div>
-                    <span class="text-[10px] font-mono text-purple-300">${Math.round(state.bgmVolume * 100)}%</span>
-                </div>
-            `;
-
-            sBin.innerHTML = '';
-            state.subtitles.forEach((sub, idx) => {
-                const preset = COLOR_PRESETS[sub.colorPreset] || COLOR_PRESETS.pink;
-                const row = document.createElement('div');
-                row.className = `flex items-center justify-between p-1.5 rounded hover:bg-pr-hover cursor-pointer ${sub.id === state.selectedSubtitleId ? 'bg-pr-hover text-white' : 'text-zinc-300'}`;
-                row.onclick = () => {
-                    state.selectedSubtitleId = sub.id;
-                    seekToTime(sub.start + 0.05);
-                    switchInspectorTab('sub');
-                    loadSelectedSubtitleIntoUI();
-                    renderTimeline();
-                    renderProjectBin();
-                };
-                row.innerHTML = `
-                    <div class="flex items-center space-x-2 truncate">
-                        <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${preset.fill}"></span>
-                        <span class="truncate">${idx + 1}. ${sub.text.replace(/\n/g, ' ')}</span>
-                    </div>
-                    <span class="text-[10px] font-mono text-zinc-400 shrink-0">${sub.start.toFixed(1)}s</span>
-                `;
-                sBin.appendChild(row);
-            });
-
-            document.getElementById('binItemCount').textContent = `${2 + state.subtitles.length} items`;
-        }
-
-        function setActiveTool(tool) {
-            state.activeTool = tool;
-            const tools = { select: 'toolBtnSelect', razor: 'toolBtnRazor', text: 'toolBtnText' };
-            Object.entries(tools).forEach(([key, btnId]) => {
-                const btn = document.getElementById(btnId);
-                btn.className = key === tool
-                    ? 'w-8 h-8 rounded bg-pr-blue text-white flex items-center justify-center text-xs shadow transition'
-                    : 'w-8 h-8 rounded hover:bg-pr-hover text-zinc-400 flex items-center justify-center text-xs transition';
-            });
-
-            const scrollArea = document.getElementById('timelineScrollArea');
-            scrollArea.classList.toggle('razor-cursor', tool === 'razor');
-
-            const hints = {
-                select: '選択ツール [V]: クリップの端をドラッグしてトリミング、ハサミ [C] で分割カット',
-                razor: 'レーザーツール [C]: V1の青い動画クリップをクリックするとその位置で分割カットします',
-                text: '文字ツール [T]: T1トラックの空き領域をクリックするとテロップを新規配置します'
-            };
-            document.getElementById('timelineToolHint').textContent = hints[tool];
-        }
-
-        function switchInspectorTab(tab) {
-            const tabs = ['sub', 'sound', 'clip'];
-            tabs.forEach(t => {
-                const panel = document.getElementById('inspector' + t.charAt(0).toUpperCase() + t.slice(1) + 'Panel');
-                const btn = document.getElementById('tabBtn' + t.charAt(0).toUpperCase() + t.slice(1));
-                if (t === tab) {
-                    panel.classList.remove('hidden');
-                    btn.className = 'flex-1 h-full px-2 font-semibold border-b-2 border-pr-blue text-zinc-100 flex items-center justify-center space-x-1';
-                } else {
-                    panel.classList.add('hidden');
-                    btn.className = 'flex-1 h-full px-2 font-medium text-zinc-400 hover:text-zinc-200 border-b-2 border-transparent flex items-center justify-center space-x-1';
-                }
-            });
-        }
-
-        function setAspectRatio(ratio) {
-            state.aspectRatio = ratio;
-            const wrapper = document.getElementById('canvasWrapper');
-            const b916 = document.getElementById('aspect916Btn');
-            const b169 = document.getElementById('aspect169Btn');
-
-            if (ratio === '9:16') {
-                canvas.width = 1080;
-                canvas.height = 1920;
-                wrapper.style.aspectRatio = '9/16';
-                wrapper.style.height = '100%';
-                wrapper.style.width = 'auto';
-                b916.className = 'px-2.5 py-1 rounded bg-pr-blue text-white font-medium flex items-center space-x-1 transition';
-                b169.className = 'px-2.5 py-1 rounded text-zinc-400 hover:text-white flex items-center space-x-1 transition';
-            } else {
-                canvas.width = 1920;
-                canvas.height = 1080;
-                wrapper.style.aspectRatio = '16/9';
-                wrapper.style.width = '100%';
-                wrapper.style.height = 'auto';
-                b169.className = 'px-2.5 py-1 rounded bg-pr-blue text-white font-medium flex items-center space-x-1 transition';
-                b916.className = 'px-2.5 py-1 rounded text-zinc-400 hover:text-white flex items-center space-x-1 transition';
-            }
-            document.getElementById('aspectBadgeMonitor').textContent = ratio;
-            drawProgramMonitorCanvas();
-        }
-
-        function updatePlayheadDOM() {
-            const line = document.getElementById('playheadLine');
-            line.style.left = (state.playhead * state.pixelsPerSecond) + 'px';
-        }
-
-        function updateTimecodeUI(totalDur) {
-            const tc = formatSMPTE(state.playhead);
-            document.getElementById('currentTimecodeDisplay').textContent = tc;
-            document.getElementById('timelineCornerTC').textContent = tc;
-            document.getElementById('totalDurationDisplay').textContent = formatSMPTE(totalDur);
-        }
-
-        function formatSMPTE(sec) {
-            const s = Math.max(0, sec);
-            const mins = Math.floor(s / 60);
-            const secs = Math.floor(s % 60);
-            const frames = Math.floor((s % 1) * 30);
-            return `00:${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}:${String(frames).padStart(2, '0')}`;
-        }
-
-        function formatShortTimecode(sec) {
-            const mins = Math.floor(sec / 60);
-            const secs = Math.floor(sec % 60);
-            return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
-        }
-
-        // Live Stereo Audio Meter + Synth BGM Generator
-        function updateAudioMeters() {
-            const barL = document.getElementById('meterBarL');
-            const barR = document.getElementById('meterBarR');
-            if (!state.isPlaying || (state.muteA1 && state.muteA2)) {
-                barL.style.height = '4%';
-                barR.style.height = '4%';
-                return;
-            }
-            const mainGain = state.muteA1 ? 0 : state.mainAudioVolume;
-            const bgmGain = calculateBgmEnvelopeGain(state.playhead);
-            const combined = Math.min(1.0, (mainGain * 0.65 + bgmGain * 0.6));
-            const jitterL = 0.7 + Math.abs(Math.sin(state.playhead * 19)) * 0.35;
-            const jitterR = 0.7 + Math.abs(Math.cos(state.playhead * 23)) * 0.35;
-
-            barL.style.height = Math.min(98, Math.max(6, Math.round(combined * jitterL * 92))) + '%';
-            barR.style.height = Math.min(98, Math.max(6, Math.round(combined * jitterR * 92))) + '%';
-        }
-
-        function triggerDemoSynthAudioStep(now) {
-            if (!audioCtx || !state.useSynthBgm || state.muteA2) return;
-            if (now < nextSynthNoteTime) return;
-            nextSynthNoteTime = now + 240; // ~125 BPM eighth notes
-
-            const notes = [261.63, 329.63, 392.00, 523.25, 392.00, 329.63, 293.66, 349.23];
-            const freq = notes[synthStep % notes.length];
-            synthStep++;
-
-            const osc = audioCtx.createOscillator();
-            const gain = audioCtx.createGain();
-            osc.type = 'triangle';
-            osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
-
-            const envVol = calculateBgmEnvelopeGain(state.playhead) * 0.12;
-            gain.gain.setValueAtTime(envVol, audioCtx.currentTime);
-            gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + 0.21);
-
-            osc.connect(gain);
-            gain.connect(audioCtx.destination);
-            osc.start();
-            osc.stop(audioCtx.currentTime + 0.22);
-        }
-
-        function setupKeyboardShortcuts() {
-            window.addEventListener('keydown', (e) => {
-                if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) return;
-                if (e.code === 'Space') {
-                    e.preventDefault();
-                    togglePlayPause();
-                } else if (e.key === 'c' || e.key === 'C') {
-                    setActiveTool('razor');
-                    splitClipAtPlayhead();
-                } else if (e.key === 'v' || e.key === 'V') {
-                    setActiveTool('select');
-                } else if (e.key === 't' || e.key === 'T') {
-                    setActiveTool('text');
-                } else if (e.key === 'Delete' || e.key === 'Backspace') {
-                    deleteSelectedItem();
-                } else if (e.key === 'ArrowLeft') {
-                    stepFrame(-0.1);
-                } else if (e.key === 'ArrowRight') {
-                    stepFrame(0.1);
-                }
-            });
-        }
-
-        // =========================================================================
-        // 8. EXPORT ENGINE (1: Local Browser MediaRecorder / 2: Colab FastAPI GPU)
-        // =========================================================================
-        function openExportModal() {
-            pausePlayback();
-            document.getElementById('exportSummaryAspect').textContent = state.aspectRatio === '9:16' ? '9:16 (1080x1920)' : '16:9 (1920x1080)';
-            document.getElementById('exportSummaryClips').textContent = `${state.clips.length} クリップ`;
-            document.getElementById('exportSummarySubs').textContent = `${state.subtitles.length} 個`;
-            document.getElementById('exportProgressBox').classList.add('hidden');
-            document.getElementById('exportResultBox').classList.add('hidden');
-            document.getElementById('exportModal').classList.remove('hidden');
-        }
-
-        function closeExportModal() {
-            document.getElementById('exportModal').classList.add('hidden');
-        }
-
-        // Option 1: Browser Native Rendering via Canvas Stream
-        async function startLocalBrowserExport() {
-            const progBox = document.getElementById('exportProgressBox');
-            const resBox = document.getElementById('exportResultBox');
-            const statusText = document.getElementById('exportStatusText');
-            const progBar = document.getElementById('exportProgressBar');
-
-            progBox.classList.remove('hidden');
-            resBox.classList.add('hidden');
-            statusText.textContent = 'ブラウザ内でタイムラインをリアルタイムレンダリング中...';
-
-            const stream = canvas.captureStream(30);
-            const chunks = [];
-            const mimeType = MediaRecorder.isTypeSupported('video/webm;codecs=vp9') ? 'video/webm;codecs=vp9' : 'video/webm';
-            const recorder = new MediaRecorder(stream, { mimeType });
-
-            recorder.ondataavailable = (e) => {
-                if (e.data && e.data.size > 0) chunks.push(e.data);
-            };
-
-            recorder.onstop = () => {
-                const blob = new Blob(chunks, { type: mimeType });
-                const url = URL.createObjectURL(blob);
-                const preview = document.getElementById('exportedVideoPreview');
-                const dl = document.getElementById('exportedDownloadLink');
-                preview.src = url;
-                dl.href = url;
-                dl.download = 'premiere_edited_clip.webm';
-                progBox.classList.add('hidden');
-                resBox.classList.remove('hidden');
-            };
-
-            state.playhead = 0;
-            const totalDur = getSequenceDuration();
-            recorder.start();
-            startPlayback();
-
-            const checkInterval = setInterval(() => {
-                const pct = Math.min(100, Math.round((state.playhead / totalDur) * 100));
-                progBar.style.width = pct + '%';
-                statusText.textContent = `レンダリング中... (${pct}%)`;
-                if (!state.isPlaying || state.playhead >= totalDur - 0.08) {
-                    clearInterval(checkInterval);
-                    pausePlayback();
-                    recorder.stop();
-                }
-            }, 120);
-        }
-
-        // Option 2: Send to Google Colab (FastAPI / FFmpeg / Whisper) or Cloudflare Workers Router
-        async function startColabServerExport() {
-            const gpuUrl = document.getElementById('gpuServerUrlInput').value.trim();
-            const cfUrl = document.getElementById('cfRouterUrlInput').value.trim();
-            const mode = document.getElementById('connectionModeSelect').value;
-
-            if (!gpuUrl) {
-                openServerModal();
-                return;
-            }
-
-            const progBox = document.getElementById('exportProgressBox');
-            const resBox = document.getElementById('exportResultBox');
-            const statusText = document.getElementById('exportStatusText');
-            const progBar = document.getElementById('exportProgressBar');
-
-            progBox.classList.remove('hidden');
-            resBox.classList.add('hidden');
-            progBar.style.width = '35%';
-            statusText.textContent = 'Google Colab GPUサーバーへ動画とタイムライン編集データを送信中...';
-
-            try {
-                const formData = new FormData();
-
-                // If user hasn't uploaded a video file yet, generate a miniature WebM blob from canvas so Colab still receives a real file
-                if (state.sourceVideoFile) {
-                    formData.append('file', state.sourceVideoFile);
-                } else {
-                    const dummyBlob = await createQuickCanvasVideoBlob();
-                    formData.append('file', dummyBlob, 'demo_clip.webm');
-                }
-
-                if (state.bgmFile) {
-                    formData.append('bgm', state.bgmFile);
-                }
-
-                // Compatible with both previous simple FastAPI parameters and full NLE JSON
-                const firstColor = state.subtitles[0] ? state.subtitles[0].colorPreset : 'pink';
-                formData.append('do_jetcut', document.getElementById('exportJetcutChk').checked);
-                formData.append('do_subtitle', document.getElementById('aiWhisperToggle').checked || state.subtitles.length > 0);
-                formData.append('font_color', firstColor);
-
-                const editPayload = {
-                    aspect_ratio: state.aspectRatio,
-                    clips: state.clips,
-                    subtitles: state.subtitles,
-                    main_volume: state.mainAudioVolume,
-                    bgm_volume: state.bgmVolume,
-                    bgm_fade_in: state.bgmFadeIn,
-                    bgm_fade_out: state.bgmFadeOut,
-                    do_jetcut: document.getElementById('exportJetcutChk').checked,
-                    do_ai_whisper: document.getElementById('aiWhisperToggle').checked
-                };
-                formData.append('edit_data', JSON.stringify(editPayload));
-
-                const targetEndpoint = (mode === 'router' && cfUrl) ? cfUrl : gpuUrl;
-                const headers = { 'ngrok-skip-browser-warning': 'true' };
-                if (mode === 'router' && cfUrl) {
-                    headers['X-Target-GPU-URL'] = gpuUrl;
-                }
-
-                progBar.style.width = '65%';
-                const response = await fetch(targetEndpoint, {
-                    method: 'POST',
-                    headers,
-                    body: formData
-                });
-
-                if (!response.ok) {
-                    const errText = await response.text();
-                    throw new Error(`HTTP ${response.status}: ${errText}`);
-                }
-
-                progBar.style.width = '95%';
-                statusText.textContent = '完成動画データを受信中...';
-                const videoBlob = await response.blob();
-                const videoUrl = URL.createObjectURL(videoBlob);
-
-                const preview = document.getElementById('exportedVideoPreview');
-                const dl = document.getElementById('exportedDownloadLink');
-                preview.src = videoUrl;
-                dl.href = videoUrl;
-                dl.download = 'output_clipped.mp4';
-
-                progBox.classList.add('hidden');
-                resBox.classList.remove('hidden');
-            } catch (err) {
-                statusText.textContent = 'Colab通信エラー: ' + err.message;
-                progBar.style.width = '100%';
-                progBar.classList.replace('bg-pr-blue', 'bg-red-500');
-            }
-        }
-
-        function createQuickCanvasVideoBlob() {
-            return new Promise((resolve) => {
-                drawProgramMonitorCanvas();
-                const stream = canvas.captureStream(30);
-                const rec = new MediaRecorder(stream, { mimeType: 'video/webm' });
-                const chunks = [];
-                rec.ondataavailable = e => chunks.push(e.data);
-                rec.onstop = () => resolve(new Blob(chunks, { type: 'video/webm' }));
-                rec.start();
-                setTimeout(() => rec.stop(), 600);
-            });
-        }
-
-        // =========================================================================
-        // 9. MODALS & HTML / PYTHON CODE UTILITIES
-        // =========================================================================
-        function openServerModal() {
-            document.getElementById('serverModal').classList.remove('hidden');
-        }
-        function closeServerModal() {
-            document.getElementById('serverModal').classList.add('hidden');
-        }
-        function saveServerSettings() {
-            const gpu = document.getElementById('gpuServerUrlInput').value.trim();
-            const cf = document.getElementById('cfRouterUrlInput').value.trim();
-            const mode = document.getElementById('connectionModeSelect').value;
-            localStorage.setItem('pr_gpu_url', gpu);
-            localStorage.setItem('pr_cf_url', cf);
-            localStorage.setItem('pr_conn_mode', mode);
-            closeServerModal();
-        }
-
-        function openCodeModal() {
-            document.getElementById('codeModal').classList.remove('hidden');
-        }
-        function closeCodeModal() {
-            document.getElementById('codeModal').classList.add('hidden');
-        }
-
-        function downloadThisHtmlFile() {
-            const htmlContent = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
-            const blob = new Blob([htmlContent], { type: 'text/html;charset=utf-8' });
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = 'index.html';
-            a.click();
-            URL.revokeObjectURL(url);
-        }
-
-        function copyColabPythonCode() {
-            const code = document.getElementById('colabPythonCodeBlock').innerText;
-            const textarea = document.createElement('textarea');
-            textarea.value = code;
-            document.body.appendChild(textarea);
-            textarea.select();
-            document.execCommand('copy');
-            document.body.removeChild(textarea);
-        }
-    </script>
+        if (!response.ok) {
+          const errText = await response.text();
+          throw new Error(`サーバーエラー (${response.status}): ${errText}`);
+        }
+
+        statusText.textContent = '完成した切り抜き動画を受信中...';
+        const blob = await response.blob();
+        const url = URL.createObjectURL(blob);
+
+        document.getElementById('exportedVideoPreview').src = url;
+        document.getElementById('exportedDownloadBtn').href = url;
+        spinner.classList.add('hidden');
+        resultArea.classList.remove('hidden');
+      } catch (err) {
+        alert('書き出しエラー:\n' + err.message);
+        closeExportModal();
+      }
+    }
+  </script>
 </body>
 </html>
