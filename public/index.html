@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Pro Video Clipper NLE - Google Drive 長尺切り抜き対応版</title>
+  <title>Pro Video Clipper NLE - Drive自動プロキシ同期版</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
     ::-webkit-scrollbar { width: 6px; height: 6px; }
@@ -46,14 +46,14 @@
       <div class="flex items-center space-x-1.5">
         <span class="bg-[#2e2048] text-[#b48eff] border border-[#5b3d99] font-extrabold px-1.5 py-0.5 rounded text-[11px]">Pr</span>
         <span class="font-bold text-zinc-200 tracking-tight">Clipper NLE</span>
-        <span class="text-[10px] bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 px-1.5 py-0.5 rounded">Drive長尺対応 (JSON軽量送信)</span>
+        <span class="text-[10px] bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 px-1.5 py-0.5 rounded">Drive自動プロキシ同期</span>
       </div>
       <div class="hidden md:flex items-center space-x-1 text-zinc-400">
         <button onclick="openDriveModal()" class="px-2 py-1 hover:bg-zinc-800 rounded text-zinc-200 flex items-center gap-1">
           <span>📁 Googleドライブ動画指定</span>
         </button>
-        <button onclick="document.getElementById('localProxyInput').click()" class="px-2 py-1 hover:bg-zinc-800 rounded">
-          プレビュー用ローカル動画読込
+        <button onclick="autoGenerateAndLoadProxy()" class="px-2 py-1 hover:bg-zinc-800 rounded text-blue-300 flex items-center gap-1">
+          <span>🔄 プレビュー再同期</span>
         </button>
         <button onclick="document.getElementById('bgmInput').click()" class="px-2 py-1 hover:bg-zinc-800 rounded">
           BGM読込
@@ -72,7 +72,7 @@
     </div>
   </header>
 
-  <!-- 隠しファイル入力（ブラウザ軽量プレビュー用） -->
+  <!-- 隠しファイル入力（手動ローカル読込フォールバック用） -->
   <input type="file" id="localProxyInput" accept="video/*" class="hidden" onchange="handleLocalPreviewVideo(event)" />
   <input type="file" id="bgmInput" accept="audio/*" class="hidden" onchange="handleBgmFile(event)" />
 
@@ -103,23 +103,31 @@
                      class="w-24 bg-zinc-900 border border-zinc-700 rounded px-1.5 py-0.5 text-right font-mono text-zinc-200" />
             </div>
             <div class="text-[10px] text-zinc-500 text-right" id="formattedTotalTime">(04:00:00)</div>
-            <button onclick="openDriveModal()" class="w-full py-1 bg-zinc-800 hover:bg-zinc-700 rounded text-[11px] text-zinc-200">
-              パス・長さを変更
+            <button onclick="openDriveModal()" class="w-full py-1.5 bg-pink-600/90 hover:bg-pink-500 rounded text-[11px] text-white font-bold">
+              📁 Drive動画を指定＆自動プレビュー
             </button>
           </div>
         </div>
 
-        <!-- 002 PREVIEW PROXY (任意) -->
+        <!-- 002 AUTO PROXY STATUS -->
         <div>
-          <div class="text-[11px] font-bold text-zinc-400 mb-1">🎞️ 002 PREVIEW VIDEO (任意)</div>
+          <div class="text-[11px] font-bold text-zinc-400 mb-1">🎞️ 002 SYNCED PROXY PREVIEW</div>
           <div class="bg-[#121214] border border-zinc-800 rounded p-2 space-y-1.5">
-            <p class="text-[10px] text-zinc-400 leading-relaxed">
-              手元に同じ動画がある場合は選択すると映像を見ながら編集できます（サーバーへは送信されず爆速です）。
-            </p>
-            <button onclick="document.getElementById('localProxyInput').click()" class="w-full py-1 bg-zinc-800 hover:bg-zinc-700 rounded text-[11px] text-zinc-200">
-              プレビュー用ファイルを選択
-            </button>
-            <div id="proxyFileName" class="text-[10px] text-zinc-500 truncate">未選択（タイムコードモード）</div>
+            <div class="flex items-center justify-between">
+              <span class="text-[10px] text-zinc-400">同期状態:</span>
+              <span id="proxyStatusBadge" class="text-[10px] px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-400">未同期</span>
+            </div>
+            <div id="proxyFileName" class="text-[10px] text-zinc-500 truncate">ドライブ動画指定時に自動で作成・反映されます</div>
+            <div class="grid grid-cols-2 gap-1.5 pt-1">
+              <button onclick="autoGenerateAndLoadProxy()" id="btnSyncProxy"
+                      class="py-1 bg-blue-600/80 hover:bg-blue-500 rounded text-[10px] text-white font-bold">
+                🔄 自動生成/取得
+              </button>
+              <button onclick="document.getElementById('localProxyInput').click()"
+                      class="py-1 bg-zinc-800 hover:bg-zinc-700 rounded text-[10px] text-zinc-300">
+                ローカル読込
+              </button>
+            </div>
           </div>
         </div>
 
@@ -153,6 +161,7 @@
         <div class="flex items-center space-x-2">
           <span class="font-semibold text-zinc-300">Program: Cut_Sequence</span>
           <span class="text-[10px] text-zinc-500">| 抽出合計: <span id="activeClipDuration" class="text-pink-400 font-mono">00:00</span></span>
+          <span id="monitorProxyTag" class="hidden text-[9px] bg-blue-500/20 text-blue-300 border border-blue-500/40 px-1.5 py-0.5 rounded font-mono">PROXY SYNCED</span>
         </div>
         <div class="flex items-center space-x-1.5">
           <button onclick="setAspectRatio('9:16')" id="btnRatio916" class="px-2 py-0.5 rounded text-[10px] font-bold bg-pink-600 text-white">9:16 縦型</button>
@@ -167,11 +176,27 @@
           <video id="previewVideo" class="w-full h-full object-cover hidden" playsinline></video>
           <audio id="previewBgm" loop></audio>
 
-          <!-- ローカル動画未選択時のタイムコードモニター表示 -->
-          <div id="noVideoPlaceholder" class="text-center p-4 space-y-2">
+          <!-- ローカル/プロキシ未読込時のタイムコードモニター表示 -->
+          <div id="noVideoPlaceholder" class="text-center p-4 space-y-2.5">
             <div class="text-zinc-500 text-xs font-mono">GOOGLE DRIVE LINKED MODE</div>
             <div id="bigTimecode" class="text-2xl font-mono font-bold text-zinc-200 tracking-wider">00:00:00</div>
-            <p class="text-[10px] text-zinc-500">下のタイムラインで切り抜き区間とテロップを指定できます。<br>映像を見ながら編集したい場合は左の「プレビュー用ファイル」を選択してください。</p>
+            <p class="text-[10px] text-zinc-400 leading-relaxed">
+              左の「Drive動画を指定＆自動プレビュー」でパスを入力すると、<br>
+              Colabが軽量プロキシを自動生成してここに映像を映します。
+            </p>
+            <button onclick="openDriveModal()" class="px-3 py-1.5 bg-blue-600 hover:bg-blue-500 text-white font-bold rounded text-[11px]">
+              📁 Drive動画を指定する
+            </button>
+          </div>
+
+          <!-- プロキシ自動生成中のローディングオーバーレイ -->
+          <div id="proxyLoadingOverlay" class="hidden absolute inset-0 bg-black/85 z-30 flex flex-col items-center justify-center p-4 text-center space-y-3">
+            <div class="animate-spin w-8 h-8 border-2 border-blue-400 border-t-transparent rounded-full"></div>
+            <div class="text-xs font-bold text-blue-300" id="proxyLoadingTitle">軽量プロキシ動画を自動生成中...</div>
+            <p class="text-[10px] text-zinc-400 leading-relaxed" id="proxyLoadingDesc">
+              Google Colabでドライブの元動画からプレビュー用動画を生成しています。<br>
+              （作成済みの場合は数秒で自動反映されます）
+            </p>
           </div>
 
           <!-- リアルタイムテロップオーバーレイ -->
@@ -397,7 +422,7 @@
     </div>
   </section>
 
-  <!-- モーダル1: Googleドライブ元動画パス設定 -->
+  <!-- モーダル1: Googleドライブ元動画パス設定（自動プロキシ生成対応） -->
   <div id="driveModal" class="fixed inset-0 bg-black/75 hidden items-center justify-center z-50 p-4">
     <div class="bg-[#18181b] border border-zinc-700 rounded-xl max-w-md w-full p-5 space-y-4 shadow-2xl">
       <div class="flex items-center justify-between border-b border-zinc-800 pb-2">
@@ -410,11 +435,21 @@
           <input type="text" id="modalDrivePath" value="/content/drive/MyDrive/archive.mp4"
                  placeholder="/content/drive/MyDrive/フォルダ名/動画名.mp4"
                  class="w-full bg-zinc-950 border border-zinc-700 rounded p-2 text-xs font-mono text-emerald-400" />
-          <p class="text-[10px] text-zinc-500 mt-1">※4時間の動画でもアップロード不要！Colabがドライブから直接高速シークして切り抜きます。</p>
         </div>
+
+        <label class="flex items-start space-x-2 bg-blue-950/30 border border-blue-800/50 p-2.5 rounded-lg cursor-pointer">
+          <input type="checkbox" id="autoProxyCheckbox" checked class="accent-blue-500 w-4 h-4 mt-0.5" />
+          <div>
+            <div class="text-xs font-bold text-blue-300">自動で軽量プロキシを作成してプレビュー反映する</div>
+            <div class="text-[10px] text-zinc-400 mt-0.5">
+              Colabで元動画とタイムコード完全一致の軽量動画を生成し、自動で中央モニターとタイムラインに読み込みます。
+            </div>
+          </div>
+        </label>
+
         <div class="grid grid-cols-3 gap-2">
           <div>
-            <label class="block text-[10px] text-zinc-400">時間 (h)</label>
+            <label class="block text-[10px] text-zinc-400">仮の総尺: 時間 (h)</label>
             <input type="number" id="durHours" value="4" min="0" class="w-full bg-zinc-950 border border-zinc-700 rounded p-1.5 font-mono text-center" />
           </div>
           <div>
@@ -426,10 +461,11 @@
             <input type="number" id="durSecs" value="0" min="0" max="59" class="w-full bg-zinc-950 border border-zinc-700 rounded p-1.5 font-mono text-center" />
           </div>
         </div>
+        <p class="text-[10px] text-zinc-500">※プロキシ反映後は動画の正確な総尺へ自動更新されます。</p>
       </div>
       <div class="flex justify-end space-x-2 pt-2">
         <button onclick="closeDriveModal()" class="px-3 py-1.5 bg-zinc-800 rounded text-zinc-300">キャンセル</button>
-        <button onclick="saveDriveSettings()" class="px-4 py-1.5 bg-pink-600 hover:bg-pink-500 text-white font-bold rounded">設定を反映</button>
+        <button onclick="saveDriveSettings()" class="px-4 py-1.5 bg-pink-600 hover:bg-pink-500 text-white font-bold rounded">設定してプレビュー反映</button>
       </div>
     </div>
   </div>
@@ -446,7 +482,7 @@
           <label class="block text-xs text-zinc-300 mb-1">① Cloudflare Workers ルーターURL (任意)</label>
           <input type="text" id="routerUrlInput" placeholder="https://your-router.workers.dev"
                  class="w-full bg-zinc-950 border border-zinc-700 rounded p-2 text-xs font-mono text-zinc-200" />
-          <p class="text-[10px] text-zinc-500 mt-0.5">※空欄の場合は下のColab URLへ直接JSONを送信します。</p>
+          <p class="text-[10px] text-zinc-500 mt-0.5">※空欄の場合は下のColab URLへ直接通信します。</p>
         </div>
         <div>
           <label class="block text-xs text-zinc-300 mb-1">② Google Colab (ngrok) API URL</label>
@@ -486,31 +522,29 @@
     // ==========================================
     const state = {
       driveVideoPath: '/content/drive/MyDrive/archive.mp4',
-      totalDuration: 14400, // デフォルト4時間 (14400秒)
+      totalDuration: 14400,
       currentTime: 0,
       isPlaying: false,
       aspectRatio: '9:16',
-      currentTool: 'select', // 'select' | 'razor'
-      // 切り抜きとして残す区間リスト (初期は冒頭60秒を切り抜き対象に設定)
+      currentTool: 'select',
       clips: [
         { id: 'clip_1', start: 0, end: 60, label: '切り抜きシーン 1' }
       ],
       selectedClipId: 'clip_1',
-      // テロップリスト (元動画のタイムコード基準)
       subtitles: [
         { id: 'sub_1', start: 2, end: 7, text: 'ここが今日のハイライト！', color: '#ff69b4', size: 42, bottomPct: 14 }
       ],
       selectedSubId: 'sub_1',
       muteA1: false,
       muteA2: false,
-      hasLocalVideo: false
+      hasLocalVideo: false,
+      currentProxyObjectUrl: null
     };
 
     const videoEl = document.getElementById('previewVideo');
     const bgmEl = document.getElementById('previewBgm');
     let playbackTimer = null;
 
-    // 初期化
     window.addEventListener('DOMContentLoaded', () => {
       const savedRouter = localStorage.getItem('nle_router_url') || '';
       const savedColab = localStorage.getItem('nle_colab_url') || '';
@@ -528,7 +562,6 @@
       updateTimecodeUI();
     });
 
-    // キーボードショートカット (Space: 再生/停止, C: レーザー, V: 選択, I: IN点, O: OUT点)
     window.addEventListener('keydown', (e) => {
       if (['INPUT', 'TEXTAREA'].includes(e.target.tagName)) return;
       if (e.code === 'Space') { e.preventDefault(); togglePlay(); }
@@ -538,9 +571,6 @@
       if (e.key.toLowerCase() === 'o') markOutPoint();
     });
 
-    // ==========================================
-    // タイムコードフォーマット変換
-    // ==========================================
     function formatHMS(sec) {
       const s = Math.max(0, Math.floor(sec));
       const h = String(Math.floor(s / 3600)).padStart(2, '0');
@@ -556,9 +586,31 @@
     }
 
     // ==========================================
-    // Googleドライブ動画パス・長さ設定
+    // API URL構築ヘルパー（Workers経由 / Colab直接両対応）
+    // ==========================================
+    function buildApiRequest(subPath) {
+      const routerUrl = document.getElementById('routerUrlInput').value.trim().replace(/\/+$/, '');
+      const colabUrl = document.getElementById('colabUrlInput').value.trim().replace(/\/+$/, '');
+      const cleanPath = subPath.startsWith('/') ? subPath : '/' + subPath;
+
+      if (!colabUrl) return null;
+
+      const endpoint = routerUrl ? (routerUrl + cleanPath) : (colabUrl + cleanPath);
+      const headers = {
+        'Content-Type': 'application/json',
+        'ngrok-skip-browser-warning': 'true'
+      };
+      if (routerUrl) {
+        headers['X-Target-GPU-URL'] = colabUrl;
+      }
+      return { endpoint, headers };
+    }
+
+    // ==========================================
+    // Googleドライブ動画指定 & 自動プロキシ生成・反映
     // ==========================================
     function openDriveModal() {
+      document.getElementById('modalDrivePath').value = state.driveVideoPath;
       document.getElementById('driveModal').classList.remove('hidden');
       document.getElementById('driveModal').classList.add('flex');
     }
@@ -566,12 +618,14 @@
       document.getElementById('driveModal').classList.add('hidden');
       document.getElementById('driveModal').classList.remove('flex');
     }
-    function saveDriveSettings() {
+
+    async function saveDriveSettings() {
       const path = document.getElementById('modalDrivePath').value.trim();
       const h = parseInt(document.getElementById('durHours').value) || 0;
       const m = parseInt(document.getElementById('durMins').value) || 0;
       const s = parseInt(document.getElementById('durSecs').value) || 0;
       const total = Math.max(10, h * 3600 + m * 60 + s);
+      const shouldAutoProxy = document.getElementById('autoProxyCheckbox').checked;
 
       if (path) {
         state.driveVideoPath = path;
@@ -583,6 +637,87 @@
       document.getElementById('formattedTotalTime').textContent = `(${formatHMS(total)})`;
       closeDriveModal();
       renderTimeline();
+
+      if (shouldAutoProxy) {
+        await autoGenerateAndLoadProxy();
+      }
+    }
+
+    async function autoGenerateAndLoadProxy() {
+      const reqInfo = buildApiRequest('/make-proxy');
+      if (!reqInfo) {
+        alert('先に右上の「サーバー設定」から Google Colab (ngrok) のURLを設定してください。');
+        toggleServerModal();
+        return;
+      }
+
+      const overlay = document.getElementById('proxyLoadingOverlay');
+      const loadingTitle = document.getElementById('proxyLoadingTitle');
+      const loadingDesc = document.getElementById('proxyLoadingDesc');
+      const badge = document.getElementById('proxyStatusBadge');
+      const btn = document.getElementById('btnSyncProxy');
+
+      overlay.classList.remove('hidden');
+      loadingTitle.textContent = '軽量プロキシ動画を自動生成中...';
+      loadingDesc.innerHTML = 'Google Colabでドライブの元動画からプレビュー用動画を生成しています。<br>（初回は少し時間がかかります。生成済みなら数秒で完了します）';
+      badge.className = 'text-[10px] px-1.5 py-0.5 rounded bg-blue-500/20 text-blue-300';
+      badge.textContent = '生成・取得中...';
+      btn.disabled = true;
+
+      try {
+        const response = await fetch(reqInfo.endpoint, {
+          method: 'POST',
+          headers: reqInfo.headers,
+          body: JSON.stringify({ drive_video_path: state.driveVideoPath })
+        });
+
+        if (!response.ok) {
+          const errText = await response.text();
+          throw new Error(`HTTP ${response.status}: ${errText}`);
+        }
+
+        loadingTitle.textContent = 'プレビュー動画をブラウザへ読み込み中...';
+        const blob = await response.blob();
+        const sizeMB = (blob.size / (1024 * 1024)).toFixed(1);
+
+        if (state.currentProxyObjectUrl) {
+          URL.revokeObjectURL(state.currentProxyObjectUrl);
+        }
+        const objectUrl = URL.createObjectURL(blob);
+        state.currentProxyObjectUrl = objectUrl;
+
+        videoEl.src = objectUrl;
+        videoEl.classList.remove('hidden');
+        document.getElementById('noVideoPlaceholder').classList.add('hidden');
+        document.getElementById('monitorProxyTag').classList.remove('hidden');
+        state.hasLocalVideo = true;
+
+        const baseFileName = state.driveVideoPath.split('/').pop() || 'proxy.mp4';
+        document.getElementById('proxyFileName').textContent = `✅ ${baseFileName} (${sizeMB} MB)`;
+        badge.className = 'text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-400';
+        badge.textContent = '同期完了';
+
+        videoEl.onloadedmetadata = () => {
+          if (videoEl.duration && isFinite(videoEl.duration)) {
+            state.totalDuration = Math.ceil(videoEl.duration);
+            document.getElementById('sourceTotalSec').value = state.totalDuration;
+            document.getElementById('formattedTotalTime').textContent = `(${formatHMS(state.totalDuration)})`;
+            // 初期クリップが動画長を超えていれば自動補正
+            state.clips.forEach(c => {
+              if (c.end > state.totalDuration) c.end = state.totalDuration;
+            });
+            renderTimeline();
+          }
+        };
+      } catch (err) {
+        badge.className = 'text-[10px] px-1.5 py-0.5 rounded bg-red-500/20 text-red-400';
+        badge.textContent = '同期失敗';
+        alert('プロキシ動画の自動作成・読み込みに失敗しました:
+' + err.message);
+      } finally {
+        overlay.classList.add('hidden');
+        btn.disabled = false;
+      }
     }
 
     function updateTotalDurationFromInput() {
@@ -592,15 +727,20 @@
       renderTimeline();
     }
 
-    // プレビュー用の手元動画ファイル読み込み（アップロードはしない）
     function handleLocalPreviewVideo(e) {
       const file = e.target.files[0];
       if (!file) return;
+      if (state.currentProxyObjectUrl) URL.revokeObjectURL(state.currentProxyObjectUrl);
       const url = URL.createObjectURL(file);
+      state.currentProxyObjectUrl = url;
       videoEl.src = url;
       videoEl.classList.remove('hidden');
       document.getElementById('noVideoPlaceholder').classList.add('hidden');
-      document.getElementById('proxyFileName').textContent = file.name;
+      document.getElementById('monitorProxyTag').classList.remove('hidden');
+      document.getElementById('proxyFileName').textContent = `ローカル: ${file.name}`;
+      const badge = document.getElementById('proxyStatusBadge');
+      badge.className = 'text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-400';
+      badge.textContent = 'ローカル反映';
       state.hasLocalVideo = true;
 
       videoEl.onloadedmetadata = () => {
@@ -675,7 +815,6 @@
       const pxPerSec = getPixelsPerSecond();
       document.getElementById('playhead').style.left = `${state.currentTime * pxPerSec}px`;
 
-      // アクティブなテロップをモニターに表示
       const activeSub = state.subtitles.find(s => state.currentTime >= s.start && state.currentTime <= s.end);
       const overlay = document.getElementById('subtitleOverlay');
       if (activeSub) {
@@ -700,7 +839,6 @@
     // ==========================================
     function getPixelsPerSecond() {
       const zoom = parseInt(document.getElementById('zoomSlider').value) || 10;
-      // 4時間(14400s)でも全体が見渡せるスケールから、1秒単位の拡大まで対応
       const baseScale = 1200 / Math.max(60, state.totalDuration);
       return baseScale * (zoom / 5);
     }
@@ -721,7 +859,6 @@
     }
 
     function markInPoint() {
-      // 現在位置から30秒間の新しい切り抜き区間を追加
       const start = Math.round(state.currentTime * 10) / 10;
       const end = Math.min(state.totalDuration, start + 30);
       const id = 'clip_' + Date.now();
@@ -783,7 +920,6 @@
       const totalWidth = Math.max(1000, state.totalDuration * pxPerSec);
       document.getElementById('timelineContent').style.width = `${totalWidth}px`;
 
-      // ルーラー描画
       const ruler = document.getElementById('timeRuler');
       ruler.innerHTML = '';
       const stepSec = pxPerSec > 10 ? 5 : pxPerSec > 2 ? 30 : pxPerSec > 0.4 ? 300 : 900;
@@ -795,7 +931,6 @@
         ruler.appendChild(tick);
       }
 
-      // V1 & A1 切り抜きクリップ描画
       const trackV1 = document.getElementById('trackV1');
       const trackA1 = document.getElementById('trackA1');
       trackV1.innerHTML = '';
@@ -829,7 +964,6 @@
         };
         trackV1.appendChild(vEl);
 
-        // A1 連動波形バー
         const aEl = document.createElement('div');
         aEl.className = `absolute top-1.5 bottom-1.5 rounded px-2 flex items-center text-[9px] font-mono waveform-bg border ${
           state.muteA1 ? 'bg-zinc-800/50 border-zinc-700 text-zinc-500' : 'bg-emerald-900/60 border-emerald-500/50 text-emerald-200'
@@ -842,7 +976,6 @@
 
       document.getElementById('activeClipDuration').textContent = formatHMS(totalKept);
 
-      // T1 テロップトラック描画
       const trackT1 = document.getElementById('trackT1');
       trackT1.innerHTML = '';
       const binSubList = document.getElementById('binSubList');
@@ -868,7 +1001,6 @@
         };
         trackT1.appendChild(tEl);
 
-        // 左ビン一覧にも表示
         const item = document.createElement('div');
         item.className = `p-1.5 rounded text-[10px] cursor-pointer flex justify-between items-center ${
           isSel ? 'bg-pink-950/60 border border-pink-500/50 text-white' : 'bg-zinc-900 hover:bg-zinc-800 text-zinc-300'
@@ -1018,16 +1150,13 @@
     }
 
     async function exportViaColabDrive() {
-      const routerUrl = document.getElementById('routerUrlInput').value.trim();
-      const colabUrl = document.getElementById('colabUrlInput').value.trim();
-
-      if (!colabUrl) {
+      const reqInfo = buildApiRequest('/');
+      if (!reqInfo) {
         alert('右上の「サーバー設定」から Google Colab (ngrok) のURLを設定してください。');
         toggleServerModal();
         return;
       }
 
-      // 4時間の動画本体は送らず、軽量な編集指示JSON（数KB）のみを構築
       const editProjectPayload = {
         mode: "google_drive_direct",
         drive_video_path: state.driveVideoPath,
@@ -1066,18 +1195,9 @@
       statusText.textContent = '軽量編集データ (JSON) を送信し、ColabでGoogleドライブ動画を高速シーク書き出し中...';
 
       try {
-        const endpoint = routerUrl ? routerUrl : colabUrl;
-        const headers = {
-          'Content-Type': 'application/json',
-          'ngrok-skip-browser-warning': 'true'
-        };
-        if (routerUrl) {
-          headers['X-Target-GPU-URL'] = colabUrl;
-        }
-
-        const response = await fetch(endpoint, {
+        const response = await fetch(reqInfo.endpoint, {
           method: 'POST',
-          headers,
+          headers: reqInfo.headers,
           body: JSON.stringify(editProjectPayload)
         });
 
@@ -1095,7 +1215,8 @@
         spinner.classList.add('hidden');
         resultArea.classList.remove('hidden');
       } catch (err) {
-        alert('書き出しエラー:\n' + err.message);
+        alert('書き出しエラー:
+' + err.message);
         closeExportModal();
       }
     }
