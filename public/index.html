@@ -702,7 +702,6 @@
             state.totalDuration = Math.ceil(videoEl.duration);
             document.getElementById('sourceTotalSec').value = state.totalDuration;
             document.getElementById('formattedTotalTime').textContent = `(${formatHMS(state.totalDuration)})`;
-            // 初期クリップが動画長を超えていれば自動補正
             state.clips.forEach(c => {
               if (c.end > state.totalDuration) c.end = state.totalDuration;
             });
@@ -712,8 +711,7 @@
       } catch (err) {
         badge.className = 'text-[10px] px-1.5 py-0.5 rounded bg-red-500/20 text-red-400';
         badge.textContent = '同期失敗';
-        alert('プロキシ動画の自動作成・読み込みに失敗しました:
-' + err.message);
+        alert('プロキシ動画の自動作成・読み込みに失敗しました:\n' + err.message);
       } finally {
         overlay.classList.add('hidden');
         btn.disabled = false;
@@ -1215,8 +1213,7 @@
         spinner.classList.add('hidden');
         resultArea.classList.remove('hidden');
       } catch (err) {
-        alert('書き出しエラー:
-' + err.message);
+        alert('書き出しエラー:\n' + err.message);
         closeExportModal();
       }
     }
