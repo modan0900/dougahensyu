@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Pro Video Clipper NLE - Drive自動プロキシ同期版</title>
+  <title>Pro Video Clipper NLE - 自動文字起こし＆テロップ編集対応版</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
     ::-webkit-scrollbar { width: 6px; height: 6px; }
@@ -46,7 +46,7 @@
       <div class="flex items-center space-x-1.5">
         <span class="bg-[#2e2048] text-[#b48eff] border border-[#5b3d99] font-extrabold px-1.5 py-0.5 rounded text-[11px]">Pr</span>
         <span class="font-bold text-zinc-200 tracking-tight">Clipper NLE</span>
-        <span class="text-[10px] bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 px-1.5 py-0.5 rounded">Drive自動プロキシ同期</span>
+        <span class="text-[10px] bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 px-1.5 py-0.5 rounded">自動文字起こし対応</span>
       </div>
       <div class="hidden md:flex items-center space-x-1 text-zinc-400">
         <button onclick="openDriveModal()" class="px-2 py-1 hover:bg-zinc-800 rounded text-zinc-200 flex items-center gap-1">
@@ -55,8 +55,8 @@
         <button onclick="autoGenerateAndLoadProxy()" class="px-2 py-1 hover:bg-zinc-800 rounded text-blue-300 flex items-center gap-1">
           <span>🔄 プレビュー再同期</span>
         </button>
-        <button onclick="document.getElementById('bgmInput').click()" class="px-2 py-1 hover:bg-zinc-800 rounded">
-          BGM読込
+        <button onclick="transcribeClipsWithColab()" class="px-2 py-1 hover:bg-zinc-800 rounded text-amber-300 font-bold flex items-center gap-1">
+          <span>✨ カット区間を自動文字起こし</span>
         </button>
       </div>
     </div>
@@ -72,14 +72,14 @@
     </div>
   </header>
 
-  <!-- 隠しファイル入力（手動ローカル読込フォールバック用） -->
+  <!-- 隠しファイル入力 -->
   <input type="file" id="localProxyInput" accept="video/*" class="hidden" onchange="handleLocalPreviewVideo(event)" />
   <input type="file" id="bgmInput" accept="audio/*" class="hidden" onchange="handleBgmFile(event)" />
 
   <!-- 上段 3ペインエリア (Project / Program Monitor / Inspector) -->
   <div class="flex-1 flex min-h-0 border-b border-[#27272a]">
 
-    <!-- 左ペイン: Project Bin (Googleドライブ素材管理) -->
+    <!-- 左ペイン: Project Bin -->
     <aside class="w-64 lg:w-72 panel-bg border-r flex flex-col shrink-0">
       <div class="panel-header h-7 px-2.5 flex items-center justify-between">
         <span class="font-semibold text-zinc-300">Project: Drive_Clip_Seq</span>
@@ -89,9 +89,7 @@
       <div class="p-2 flex-1 overflow-y-auto space-y-3">
         <!-- 001 DRIVE SOURCE -->
         <div>
-          <div class="text-[11px] font-bold text-zinc-400 mb-1 flex items-center justify-between">
-            <span>📂 001 GOOGLE DRIVE SOURCE</span>
-          </div>
+          <div class="text-[11px] font-bold text-zinc-400 mb-1">📂 001 GOOGLE DRIVE SOURCE</div>
           <div class="bg-[#121214] border border-zinc-800 rounded p-2 space-y-1.5">
             <div class="text-[10px] text-zinc-500">Colab側で読み込む元動画パス:</div>
             <div id="drivePathDisplay" class="text-[11px] font-mono text-emerald-400 break-all bg-zinc-950 p-1.5 rounded border border-zinc-800">
@@ -150,12 +148,12 @@
             <span>💬 004 SUBTITLES (<span id="subCount">0</span>)</span>
             <button onclick="addSubtitleAtCurrentTime()" class="text-pink-400 hover:text-pink-300 text-[11px]">+ 追加</button>
           </div>
-          <div id="binSubList" class="space-y-1 max-h-36 overflow-y-auto"></div>
+          <div id="binSubList" class="space-y-1 max-h-40 overflow-y-auto"></div>
         </div>
       </div>
     </aside>
 
-    <!-- 中央ペイン: Program Monitor (プレビュー画面) -->
+    <!-- 中央ペイン: Program Monitor -->
     <main class="flex-1 bg-[#101012] flex flex-col min-w-0">
       <div class="panel-header h-7 px-3 flex items-center justify-between">
         <div class="flex items-center space-x-2">
@@ -176,7 +174,7 @@
           <video id="previewVideo" class="w-full h-full object-cover hidden" playsinline></video>
           <audio id="previewBgm" loop></audio>
 
-          <!-- ローカル/プロキシ未読込時のタイムコードモニター表示 -->
+          <!-- 未読込時プレースホルダー -->
           <div id="noVideoPlaceholder" class="text-center p-4 space-y-2.5">
             <div class="text-zinc-500 text-xs font-mono">GOOGLE DRIVE LINKED MODE</div>
             <div id="bigTimecode" class="text-2xl font-mono font-bold text-zinc-200 tracking-wider">00:00:00</div>
@@ -189,14 +187,11 @@
             </button>
           </div>
 
-          <!-- プロキシ自動生成中のローディングオーバーレイ -->
+          <!-- ローディングオーバーレイ（プロキシ生成 / Whisper文字起こし共通） -->
           <div id="proxyLoadingOverlay" class="hidden absolute inset-0 bg-black/85 z-30 flex flex-col items-center justify-center p-4 text-center space-y-3">
             <div class="animate-spin w-8 h-8 border-2 border-blue-400 border-t-transparent rounded-full"></div>
-            <div class="text-xs font-bold text-blue-300" id="proxyLoadingTitle">軽量プロキシ動画を自動生成中...</div>
-            <p class="text-[10px] text-zinc-400 leading-relaxed" id="proxyLoadingDesc">
-              Google Colabでドライブの元動画からプレビュー用動画を生成しています。<br>
-              （作成済みの場合は数秒で自動反映されます）
-            </p>
+            <div class="text-xs font-bold text-blue-300" id="proxyLoadingTitle">処理中...</div>
+            <p class="text-[10px] text-zinc-400 leading-relaxed" id="proxyLoadingDesc"></p>
           </div>
 
           <!-- リアルタイムテロップオーバーレイ -->
@@ -233,31 +228,56 @@
         <button onclick="switchInspectorTab('sound')" id="tabSound" class="px-2.5 py-1 rounded text-[11px] font-bold text-zinc-400 hover:text-zinc-200">Essential Sound</button>
       </div>
 
-      <!-- タブ1: テロップ編集 (Essential Graphics) -->
+      <!-- タブ1: テロップ編集 & AI文字起こし -->
       <div id="panelGraphics" class="p-3 flex-1 overflow-y-auto space-y-3">
-        <div class="flex items-center justify-between">
-          <span class="font-bold text-zinc-300">テロップ編集</span>
-          <button onclick="addSubtitleAtCurrentTime()" class="px-2.5 py-1 bg-pink-600 hover:bg-pink-500 text-white rounded text-[11px] font-bold">
-            + 現在位置にテロップ追加
+        <!-- AI自動文字起こしパネル -->
+        <div class="bg-amber-950/25 border border-amber-600/40 rounded p-2.5 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="font-bold text-amber-300 text-[11px]">✨ カット区間 AI自動文字起こし</span>
+            <select id="whisperModelSelect" class="bg-zinc-950 border border-zinc-700 rounded px-1.5 py-0.5 text-[10px] text-zinc-200">
+              <option value="large-v3-turbo" selected>large-v3-turbo (推奨)</option>
+              <option value="medium">medium (軽量)</option>
+              <option value="small">small (最速)</option>
+            </select>
+          </div>
+          <p class="text-[10px] text-zinc-400 leading-relaxed">
+            V1トラックの切り抜き区間だけをColabで文字起こしし、T1トラックへ自動配置します。配置後に下の欄で細かく修正できます。
+          </p>
+          <button onclick="transcribeClipsWithColab()" id="btnTranscribe"
+                  class="w-full py-1.5 bg-amber-600 hover:bg-amber-500 text-white font-bold rounded text-[11px] shadow">
+            🎙️ カット区間を自動文字起こしする
           </button>
         </div>
 
-        <div id="subEditorFields" class="space-y-3 bg-[#121214] p-2.5 rounded border border-zinc-800">
+        <div class="flex items-center justify-between pt-1">
+          <span class="font-bold text-zinc-300">選択テロップの細かい編集</span>
+          <button onclick="addSubtitleAtCurrentTime()" class="px-2 py-0.5 bg-pink-600 hover:bg-pink-500 text-white rounded text-[10px] font-bold">
+            + 手動追加
+          </button>
+        </div>
+
+        <div id="subEditorFields" class="space-y-2.5 bg-[#121214] p-2.5 rounded border border-zinc-800">
           <div>
             <label class="block text-[10px] text-zinc-400 mb-1">テロップテキスト</label>
             <textarea id="subTextInput" rows="2" oninput="updateSelectedSubtitle()"
-                      placeholder="テロップを選択するか新規追加してください"
+                      placeholder="T1トラックまたは左一覧からテロップを選択してください"
                       class="w-full bg-zinc-950 border border-zinc-700 rounded p-1.5 text-xs text-white focus:outline-none focus:border-pink-500"></textarea>
           </div>
 
           <div class="grid grid-cols-2 gap-2">
             <div>
-              <label class="block text-[10px] text-zinc-400 mb-1">開始時間 (秒)</label>
+              <div class="flex items-center justify-between mb-1">
+                <label class="text-[10px] text-zinc-400">開始 (秒)</label>
+                <button onclick="setSubStartToPlayhead()" class="text-[9px] text-blue-400 hover:text-blue-300 underline">現在位置に</button>
+              </div>
               <input type="number" step="0.1" id="subStartInput" oninput="updateSelectedSubtitle()"
                      class="w-full bg-zinc-950 border border-zinc-700 rounded p-1.5 font-mono text-zinc-200" />
             </div>
             <div>
-              <label class="block text-[10px] text-zinc-400 mb-1">終了時間 (秒)</label>
+              <div class="flex items-center justify-between mb-1">
+                <label class="text-[10px] text-zinc-400">終了 (秒)</label>
+                <button onclick="setSubEndToPlayhead()" class="text-[9px] text-blue-400 hover:text-blue-300 underline">現在位置に</button>
+              </div>
               <input type="number" step="0.1" id="subEndInput" oninput="updateSelectedSubtitle()"
                      class="w-full bg-zinc-950 border border-zinc-700 rounded p-1.5 font-mono text-zinc-200" />
             </div>
@@ -284,21 +304,25 @@
             </div>
           </div>
 
-          <button onclick="deleteSelectedSubtitle()" class="w-full py-1 bg-red-950/60 hover:bg-red-900/60 border border-red-800/50 text-red-300 rounded text-[11px]">
-            選択中のテロップを削除
+          <div class="grid grid-cols-2 gap-1.5 pt-1">
+            <button onclick="splitSelectedSubtitle()" class="py-1 bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-zinc-200 rounded text-[10px]">
+              ✂ テロップを2分割
+            </button>
+            <button onclick="deleteSelectedSubtitle()" class="py-1 bg-red-950/60 hover:bg-red-900/60 border border-red-800/50 text-red-300 rounded text-[10px]">
+              🗑 テロップ削除
+            </button>
+          </div>
+          <button onclick="applyStyleToAllSubtitles()" class="w-full py-1 bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-zinc-300 rounded text-[10px]">
+            現在の色・サイズ・位置を全テロップに一括適用
           </button>
         </div>
 
-        <!-- 自動処理オプション -->
+        <!-- 書き出しオプション -->
         <div class="bg-[#121214] p-2.5 rounded border border-zinc-800 space-y-2">
-          <div class="font-bold text-zinc-300 text-[11px]">Colab AIアシスト書き出し設定</div>
+          <div class="font-bold text-zinc-300 text-[11px]">書き出し時の追加オプション</div>
           <label class="flex items-center justify-between cursor-pointer">
             <span class="text-zinc-400">ジェットカット（無音自動削除）</span>
             <input type="checkbox" id="optJetcut" class="accent-pink-500 w-4 h-4" />
-          </label>
-          <label class="flex items-center justify-between cursor-pointer">
-            <span class="text-zinc-400">未入力区間をWhisperで自動文字起こし</span>
-            <input type="checkbox" id="optAutoWhisper" class="accent-pink-500 w-4 h-4" />
           </label>
         </div>
       </div>
@@ -344,7 +368,8 @@
         <button onclick="setTool('select')" id="toolSelectBtn" class="px-2 py-0.5 rounded bg-blue-600 text-white font-bold" title="選択ツール (V)">↖ 選択 (V)</button>
         <button onclick="setTool('razor')" id="toolRazorBtn" class="px-2 py-0.5 rounded bg-zinc-800 text-zinc-300 hover:bg-zinc-700" title="レーザーツール (C)">✂ 分割カット (C)</button>
         <button onclick="splitAtPlayhead()" class="px-2 py-0.5 rounded bg-zinc-800 text-zinc-200 hover:bg-zinc-700 border border-zinc-700">再生ヘッドで分割</button>
-        <button onclick="deleteSelectedClip()" class="px-2 py-0.5 rounded bg-red-950/70 text-red-300 hover:bg-red-900 border border-red-800/50">🗑 選択区間を削除 (カット)</button>
+        <button onclick="deleteSelectedClip()" class="px-2 py-0.5 rounded bg-red-950/70 text-red-300 hover:bg-red-900 border border-red-800/50">🗑 選択区間を削除</button>
+        <button onclick="transcribeClipsWithColab()" class="px-2.5 py-0.5 rounded bg-amber-600 hover:bg-amber-500 text-white font-bold">✨ カット区間を文字起こし</button>
       </div>
 
       <div class="flex items-center space-x-3">
@@ -380,26 +405,16 @@
       <!-- スクロール可能なタイムラインキャンバス -->
       <div id="timelineScrollArea" class="flex-1 overflow-x-auto overflow-y-hidden relative bg-[#111113]" onclick="handleTimelineClick(event)">
         <div id="timelineContent" class="relative h-full" style="width: 2400px;">
-          <!-- ルーラー (時間目盛り) -->
           <div id="timeRuler" class="h-6 bg-[#18181b] border-b border-[#27272a] relative cursor-pointer"></div>
-
-          <!-- T1: テロップトラック -->
           <div id="trackT1" class="h-11 border-b border-[#222226] relative bg-[#151518]"></div>
-
-          <!-- V1: ビデオ切り抜き区間トラック -->
           <div id="trackV1" class="h-14 border-b border-[#222226] relative bg-[#131316]"></div>
-
-          <!-- A1: メイン音声トラック -->
           <div id="trackA1" class="h-11 border-b border-[#222226] relative bg-[#151518]"></div>
-
-          <!-- A2: BGMトラック -->
           <div id="trackA2" class="h-11 relative bg-[#131316]">
             <div id="bgmClipBar" class="absolute top-1.5 bottom-1.5 left-0 right-0 bg-purple-900/50 border border-purple-500/60 rounded px-2 flex items-center text-[10px] text-purple-200 waveform-bg pointer-events-none">
               🎵 BGMトラック (抽出された動画の長さに自動フィット＆ループ)
             </div>
           </div>
 
-          <!-- 再生ヘッド (青い縦線) -->
           <div id="playhead" class="absolute top-0 bottom-0 w-0.5 bg-blue-400 pointer-events-none z-20" style="left: 0px;">
             <div class="w-3 h-3 bg-blue-400 -ml-[5px] rounded-t-sm"></div>
           </div>
@@ -422,7 +437,7 @@
     </div>
   </section>
 
-  <!-- モーダル1: Googleドライブ元動画パス設定（自動プロキシ生成対応） -->
+  <!-- モーダル1: Googleドライブ元動画パス設定 -->
   <div id="driveModal" class="fixed inset-0 bg-black/75 hidden items-center justify-center z-50 p-4">
     <div class="bg-[#18181b] border border-zinc-700 rounded-xl max-w-md w-full p-5 space-y-4 shadow-2xl">
       <div class="flex items-center justify-between border-b border-zinc-800 pb-2">
@@ -461,7 +476,6 @@
             <input type="number" id="durSecs" value="0" min="0" max="59" class="w-full bg-zinc-950 border border-zinc-700 rounded p-1.5 font-mono text-center" />
           </div>
         </div>
-        <p class="text-[10px] text-zinc-500">※プロキシ反映後は動画の正確な総尺へ自動更新されます。</p>
       </div>
       <div class="flex justify-end space-x-2 pt-2">
         <button onclick="closeDriveModal()" class="px-3 py-1.5 bg-zinc-800 rounded text-zinc-300">キャンセル</button>
@@ -470,7 +484,7 @@
     </div>
   </div>
 
-  <!-- モーダル2: Cloudflare Workers & Google Colab サーバー接続設定 -->
+  <!-- モーダル2: サーバー設定 -->
   <div id="serverModal" class="fixed inset-0 bg-black/75 hidden items-center justify-center z-50 p-4">
     <div class="bg-[#18181b] border border-zinc-700 rounded-xl max-w-md w-full p-5 space-y-4 shadow-2xl">
       <div class="flex items-center justify-between border-b border-zinc-800 pb-2">
@@ -517,9 +531,6 @@
   </div>
 
   <script>
-    // ==========================================
-    // 状態管理 (NLE Timeline State)
-    // ==========================================
     const state = {
       driveVideoPath: '/content/drive/MyDrive/archive.mp4',
       totalDuration: 14400,
@@ -531,10 +542,8 @@
         { id: 'clip_1', start: 0, end: 60, label: '切り抜きシーン 1' }
       ],
       selectedClipId: 'clip_1',
-      subtitles: [
-        { id: 'sub_1', start: 2, end: 7, text: 'ここが今日のハイライト！', color: '#ff69b4', size: 42, bottomPct: 14 }
-      ],
-      selectedSubId: 'sub_1',
+      subtitles: [],
+      selectedSubId: null,
       muteA1: false,
       muteA2: false,
       hasLocalVideo: false,
@@ -557,13 +566,12 @@
         document.getElementById('modalDrivePath').value = savedDrivePath;
       }
       updateServerIndicator();
-      selectSubtitle(state.selectedSubId);
       renderTimeline();
       updateTimecodeUI();
     });
 
     window.addEventListener('keydown', (e) => {
-      if (['INPUT', 'TEXTAREA'].includes(e.target.tagName)) return;
+      if (['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return;
       if (e.code === 'Space') { e.preventDefault(); togglePlay(); }
       if (e.key.toLowerCase() === 'c') setTool('razor');
       if (e.key.toLowerCase() === 'v') setTool('select');
@@ -585,14 +593,10 @@
       return `${base}.${ms}`;
     }
 
-    // ==========================================
-    // API URL構築ヘルパー（Workers経由 / Colab直接両対応）
-    // ==========================================
     function buildApiRequest(subPath) {
       const routerUrl = document.getElementById('routerUrlInput').value.trim().replace(/\/+$/, '');
       const colabUrl = document.getElementById('colabUrlInput').value.trim().replace(/\/+$/, '');
       const cleanPath = subPath.startsWith('/') ? subPath : '/' + subPath;
-
       if (!colabUrl) return null;
 
       const endpoint = routerUrl ? (routerUrl + cleanPath) : (colabUrl + cleanPath);
@@ -607,7 +611,86 @@
     }
 
     // ==========================================
-    // Googleドライブ動画指定 & 自動プロキシ生成・反映
+    // カット区間をColabへ送ってAI自動文字起こし
+    // ==========================================
+    async function transcribeClipsWithColab() {
+      const reqInfo = buildApiRequest('/transcribe');
+      if (!reqInfo) {
+        alert('先に右上の「サーバー設定」から Google Colab (ngrok) のURLを設定してください。');
+        toggleServerModal();
+        return;
+      }
+      if (!state.clips.length) {
+        alert('文字起こし対象のカット区間がありません。');
+        return;
+      }
+      if (state.subtitles.length > 0) {
+        const ok = confirm('現在のテロップ一覧を、新しい自動文字起こし結果で上書きしますか？\n（「キャンセル」を押すと中止します）');
+        if (!ok) return;
+      }
+
+      const modelSize = document.getElementById('whisperModelSelect').value;
+      const overlay = document.getElementById('proxyLoadingOverlay');
+      const title = document.getElementById('proxyLoadingTitle');
+      const desc = document.getElementById('proxyLoadingDesc');
+      const btn = document.getElementById('btnTranscribe');
+
+      overlay.classList.remove('hidden');
+      title.textContent = '🎙️ カット区間をAI自動文字起こし中...';
+      desc.innerHTML = `Google Colab (Whisper: ${modelSize}) でカット済み区間の音声を解析しています。<br>完了するとT1トラックに自動でテロップが並びます。`;
+      btn.disabled = true;
+
+      try {
+        const payload = {
+          drive_video_path: state.driveVideoPath,
+          clips: state.clips.map(c => ({ start: c.start, end: c.end })),
+          model_size: modelSize,
+          language: 'ja'
+        };
+
+        const response = await fetch(reqInfo.endpoint, {
+          method: 'POST',
+          headers: reqInfo.headers,
+          body: JSON.stringify(payload)
+        });
+
+        if (!response.ok) {
+          const errText = await response.text();
+          throw new Error(`HTTP ${response.status}: ${errText}`);
+        }
+
+        const data = await response.json();
+        const generated = data.subtitles || [];
+
+        state.subtitles = generated.map((s, idx) => ({
+          id: 'sub_' + Date.now() + '_' + idx,
+          start: Math.round(Number(s.start) * 10) / 10,
+          end: Math.round(Number(s.end) * 10) / 10,
+          text: (s.text || '').trim(),
+          color: '#ff69b4',
+          size: 42,
+          bottomPct: 14
+        })).filter(s => s.text.length > 0);
+
+        if (state.subtitles.length > 0) {
+          selectSubtitle(state.subtitles[0].id);
+          seekTo(state.subtitles[0].start);
+        } else {
+          state.selectedSubId = null;
+          renderTimeline();
+        }
+        switchInspectorTab('graphics');
+        alert(`✅ ${state.subtitles.length}件のテロップを自動生成しました！\nT1トラックや右パネルから細かく修正できます。`);
+      } catch (err) {
+        alert('自動文字起こしエラー:\n' + err.message);
+      } finally {
+        overlay.classList.add('hidden');
+        btn.disabled = false;
+      }
+    }
+
+    // ==========================================
+    // Googleドライブ動画指定 & 自動プロキシ生成
     // ==========================================
     function openDriveModal() {
       document.getElementById('modalDrivePath').value = state.driveVideoPath;
@@ -659,7 +742,7 @@
 
       overlay.classList.remove('hidden');
       loadingTitle.textContent = '軽量プロキシ動画を自動生成中...';
-      loadingDesc.innerHTML = 'Google Colabでドライブの元動画からプレビュー用動画を生成しています。<br>（初回は少し時間がかかります。生成済みなら数秒で完了します）';
+      loadingDesc.innerHTML = 'Google Colabでドライブの元動画からプレビュー用動画を生成しています。<br>（生成済みなら数秒で完了します）';
       badge.className = 'text-[10px] px-1.5 py-0.5 rounded bg-blue-500/20 text-blue-300';
       badge.textContent = '生成・取得中...';
       btn.disabled = true;
@@ -680,9 +763,7 @@
         const blob = await response.blob();
         const sizeMB = (blob.size / (1024 * 1024)).toFixed(1);
 
-        if (state.currentProxyObjectUrl) {
-          URL.revokeObjectURL(state.currentProxyObjectUrl);
-        }
+        if (state.currentProxyObjectUrl) URL.revokeObjectURL(state.currentProxyObjectUrl);
         const objectUrl = URL.createObjectURL(blob);
         state.currentProxyObjectUrl = objectUrl;
 
@@ -826,10 +907,8 @@
     }
 
     function animateAudioMeter() {
-      const l = 25 + Math.random() * 55;
-      const r = 20 + Math.random() * 58;
-      document.getElementById('meterL').style.height = `${l}%`;
-      document.getElementById('meterR').style.height = `${r}%`;
+      document.getElementById('meterL').style.height = `${25 + Math.random() * 55}%`;
+      document.getElementById('meterR').style.height = `${20 + Math.random() * 58}%`;
     }
 
     // ==========================================
@@ -980,7 +1059,7 @@
       binSubList.innerHTML = '';
       document.getElementById('subCount').textContent = state.subtitles.length;
 
-      state.subtitles.forEach((sub) => {
+      state.subtitles.sort((a, b) => a.start - b.start).forEach((sub) => {
         const left = sub.start * pxPerSec;
         const width = Math.max(16, (sub.end - sub.start) * pxPerSec);
         const isSel = sub.id === state.selectedSubId;
@@ -1012,7 +1091,7 @@
     }
 
     // ==========================================
-    // テロップ & 音声インスペクタ操作
+    // テロップ詳細編集 & 音声インスペクタ
     // ==========================================
     function switchInspectorTab(tab) {
       document.getElementById('panelGraphics').classList.toggle('hidden', tab !== 'graphics');
@@ -1028,7 +1107,7 @@
     function addSubtitleAtCurrentTime() {
       const id = 'sub_' + Date.now();
       const start = Math.round(state.currentTime * 10) / 10;
-      const end = Math.min(state.totalDuration, start + 4);
+      const end = Math.min(state.totalDuration, start + 3);
       state.subtitles.push({
         id,
         start,
@@ -1069,6 +1148,51 @@
       renderTimeline();
     }
 
+    function setSubStartToPlayhead() {
+      const sub = state.subtitles.find(s => s.id === state.selectedSubId);
+      if (!sub) return;
+      const t = Math.round(state.currentTime * 10) / 10;
+      sub.start = t;
+      if (sub.end <= t + 0.2) sub.end = Math.round((t + 1.0) * 10) / 10;
+      selectSubtitle(sub.id);
+    }
+
+    function setSubEndToPlayhead() {
+      const sub = state.subtitles.find(s => s.id === state.selectedSubId);
+      if (!sub) return;
+      const t = Math.round(state.currentTime * 10) / 10;
+      if (t > sub.start + 0.2) {
+        sub.end = t;
+        selectSubtitle(sub.id);
+      }
+    }
+
+    function splitSelectedSubtitle() {
+      const idx = state.subtitles.findIndex(s => s.id === state.selectedSubId);
+      if (idx === -1) return;
+      const sub = state.subtitles[idx];
+      const midTime = (state.currentTime > sub.start + 0.2 && state.currentTime < sub.end - 0.2)
+        ? Math.round(state.currentTime * 10) / 10
+        : Math.round(((sub.start + sub.end) / 2) * 10) / 10;
+      const midChar = Math.ceil(sub.text.length / 2);
+      const first = { ...sub, id: 'sub_' + Date.now() + '_a', end: midTime, text: sub.text.slice(0, midChar) };
+      const second = { ...sub, id: 'sub_' + Date.now() + '_b', start: midTime, text: sub.text.slice(midChar) || sub.text };
+      state.subtitles.splice(idx, 1, first, second);
+      selectSubtitle(second.id);
+    }
+
+    function applyStyleToAllSubtitles() {
+      const sub = state.subtitles.find(s => s.id === state.selectedSubId);
+      if (!sub || !state.subtitles.length) return;
+      state.subtitles.forEach(s => {
+        s.color = sub.color;
+        s.size = sub.size;
+        s.bottomPct = sub.bottomPct;
+      });
+      updateTimecodeUI();
+      alert('すべてのテロップに現在の色・サイズ・位置を適用しました。');
+    }
+
     function setSubColor(hex) {
       const sub = state.subtitles.find(s => s.id === state.selectedSubId);
       if (!sub) return;
@@ -1079,7 +1203,12 @@
     function deleteSelectedSubtitle() {
       state.subtitles = state.subtitles.filter(s => s.id !== state.selectedSubId);
       state.selectedSubId = state.subtitles[0]?.id || null;
-      renderTimeline();
+      if (state.selectedSubId) {
+        selectSubtitle(state.selectedSubId);
+      } else {
+        document.getElementById('subTextInput').value = '';
+        renderTimeline();
+      }
     }
 
     function updateAudioSettings() {
@@ -1119,7 +1248,7 @@
     }
 
     // ==========================================
-    // サーバー設定 & JSON軽量書き出し連携
+    // サーバー設定 & JSON書き出し
     // ==========================================
     function toggleServerModal() {
       const m = document.getElementById('serverModal');
@@ -1176,8 +1305,7 @@
           bgm_fade_out: parseFloat(document.getElementById('bgmFadeOut').value) || 0
         },
         options: {
-          do_jetcut: document.getElementById('optJetcut').checked,
-          auto_whisper: document.getElementById('optAutoWhisper').checked
+          do_jetcut: document.getElementById('optJetcut').checked
         }
       };
 
