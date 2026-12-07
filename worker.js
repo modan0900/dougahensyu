@@ -1,229 +1,162 @@
 /**
- * Premiere Pro風 動画編集Webアプリ用 Cloudflare Workers 中継ルーター (最新版)
+ * Pro Video Clipper NLE - Secure Cloudflare Workers Router (v3)
+ *
+ * 改善点:
+ * - 古い PORTAL_HTML の二重管理を完全廃止 (静的アセット配信 ./public に一本化)
+ * - オープンプロキシ (SSRF) 対策: 転送先ホストを許可ドメインのみに厳格制限
+ * - 共有APIキー (X-API-Key / ?key=) による認証チェック
+ * - HTTP Range リクエスト (206 Partial Content) 透過対応による長尺プロキシのストリーミング再生
  */
+
+const ALLOWED_HOST_SUFFIXES = [
+  '.ngrok-free.app',
+  '.ngrok-free.dev',
+  '.ngrok.io',
+  '.trycloudflare.com',
+];
+
+const API_PATH_PREFIXES = [
+  '/health',
+  '/make-proxy',
+  '/stream-proxy',
+  '/proxy-peaks',
+  '/transcribe',
+  '/jetcut-detect',
+  '/render',
+  '/jobs/',
+];
+
+function isApiPath(pathname) {
+  return API_PATH_PREFIXES.some((prefix) =>
+    prefix.endsWith('/') ? pathname.startsWith(prefix) : pathname === prefix
+  );
+}
+
+function isAllowedTargetUrl(rawUrl) {
+  try {
+    const parsed = new URL(rawUrl);
+    if (parsed.protocol !== 'https:') return false;
+    const host = parsed.hostname.toLowerCase();
+    return ALLOWED_HOST_SUFFIXES.some((suffix) => host.endsWith(suffix));
+  } catch {
+    return false;
+  }
+}
+
+function corsHeaders(request) {
+  const origin = request.headers.get('Origin') || '*';
+  return {
+    'Access-Control-Allow-Origin': origin,
+    'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+    'Access-Control-Allow-Headers': 'Content-Type, X-Target-GPU-URL, X-API-Key, Range',
+    'Access-Control-Expose-Headers': 'Content-Range, Accept-Ranges, Content-Length, Content-Type',
+    'Access-Control-Max-Age': '86400',
+  };
+}
 
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
 
-    // 1. CORS（クロスオリジン）ヘッダー定義
-    const origin = request.headers.get("Origin") || "*";
-    const RequestHeaders = request.headers.get("Access-Control-Request-Headers");
-    const corsHeaders = {
-      "Access-Control-Allow-Origin": origin,
-      "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS",
-      "Access-Control-Allow-Headers":
-        RequestHeaders ||
-        "Content-Type, X-Target-GPU-URL, ngrok-skip-browser-warning, Accept, Authorization",
-      "Access-Control-Expose-Headers":
-        "Content-Disposition, Content-Length, Content-Type, X-Render-Time",
-      "Access-Control-Max-Age": "86400",
-    };
-
-    // 2. プリフライトリクエスト (OPTIONS) への即時応答
-    if (request.method === "OPTIONS") {
-      return new Response(null, { status: 204, headers: corsHeaders });
+    // CORS プリフライト
+    if (request.method === 'OPTIONS') {
+      return new Response(null, { status: 204, headers: corsHeaders(request) });
     }
 
-    // 3. 転送先GPUサーバー (Google Colab / ngrok) URLの取得
-    let targetGpuUrl =
-      request.headers.get("X-Target-GPU-URL") ||
-      url.searchParams.get("target") ||
-      url.searchParams.get("gpu_url") ||
-      (env && env.DEFAULT_GPU_URL ? env.DEFAULT_GPU_URL : "");
-
-    targetGpuUrl = targetGpuUrl.trim();
-
-    // 4. ブラウザで直接開かれた場合 (GETリクエスト かつ 転送先指定なし)
-    if (request.method === "GET" && !targetGpuUrl) {
-      if (url.pathname === "/health" || url.searchParams.get("format") === "json") {
-        return new Response(
-          JSON.stringify({
-            status: "ok",
-            service: "Pro Video Editor - Cloudflare Workers GPU Router",
-            timestamp: new Date().toISOString(),
-          }),
-          {
-            status: 200,
-            headers: { "Content-Type": "application/json;charset=UTF-8", ...corsHeaders },
-          }
-        );
+    // API以外のパスは Cloudflare Assets (index.html 等) に委譲
+    if (!isApiPath(url.pathname)) {
+      if (env && env.ASSETS) {
+        return env.ASSETS.fetch(request);
       }
-
-      // ブラウザ確認用のルーターステータス＆疎通テスト画面を返す
-      return new Response(getStatusPageHtml(url.origin), {
-        status: 200,
-        headers: { "Content-Type": "text/html;charset=UTF-8", ...corsHeaders },
-      });
-    }
-
-    // 5. 転送先URLが未指定の場合のエラーハンドリング
-    if (!targetGpuUrl) {
       return new Response(
         JSON.stringify({
-          error: "Missing Target GPU URL",
-          message:
-            "転送先のGoogle Colab (ngrok) URLが指定されていません。X-Target-GPU-URL ヘッダー、または ?target=https://xxxx.ngrok-free.dev クエリパラメータを指定してください。",
+          status: 'router_ready',
+          message: 'Pro Video Clipper API Router v3. Deploy index.html to Cloudflare Pages or ./public assets.',
         }),
         {
-          status: 400,
-          headers: { "Content-Type": "application/json;charset=UTF-8", ...corsHeaders },
+          status: 200,
+          headers: { 'Content-Type': 'application/json', ...corsHeaders(request) },
         }
       );
     }
 
-    // URLのバリデーションとサブパス引き継ぎ
-    let parsedTarget;
-    try {
-      parsedTarget = new URL(targetGpuUrl);
-      if (
-        url.pathname !== "/" &&
-        (parsedTarget.pathname === "/" || parsedTarget.pathname === "")
-      ) {
-        parsedTarget.pathname = url.pathname;
-      }
-    } catch (e) {
+    // 転送先URLとAPIキーを取得 (<video> 要素はカスタムヘッダー不可のためクエリパラメータも許可)
+    const targetBase = (
+      request.headers.get('X-Target-GPU-URL') ||
+      url.searchParams.get('target') ||
+      ''
+    )
+      .trim()
+      .replace(/\/+$/, '');
+
+    const clientApiKey = (
+      request.headers.get('X-API-Key') ||
+      url.searchParams.get('key') ||
+      ''
+    ).trim();
+
+    // 1. SSRF防止: 許可ドメイン検証
+    if (!targetBase || !isAllowedTargetUrl(targetBase)) {
       return new Response(
         JSON.stringify({
-          error: "Invalid Target GPU URL",
-          message: `指定された転送先URLの形式が正しくありません: ${targetGpuUrl}`,
+          error: 'Forbidden target URL. Only trusted HTTPS tunnel domains (ngrok / trycloudflare) are allowed.',
         }),
-        {
-          status: 400,
-          headers: { "Content-Type": "application/json;charset=UTF-8", ...corsHeaders },
-        }
+        { status: 403, headers: { 'Content-Type': 'application/json', ...corsHeaders(request) } }
       );
     }
 
-    // 6. Google Colab (FastAPI / ngrok) へのリクエスト中継処理
+    // 2. Worker環境変数に API_SECRET が設定されている場合はここでも認証
+    if (env && env.API_SECRET && clientApiKey !== env.API_SECRET) {
+      return new Response(
+        JSON.stringify({ error: 'Unauthorized: Invalid API Key.' }),
+        { status: 401, headers: { 'Content-Type': 'application/json', ...corsHeaders(request) } }
+      );
+    }
+
+    // 転送用クエリパラメータから router専用の target / key を除外
+    const forwardParams = new URLSearchParams(url.searchParams);
+    forwardParams.delete('target');
+    forwardParams.delete('key');
+    const qs = forwardParams.toString();
+    const forwardUrl = `${targetBase}${url.pathname}${qs ? '?' + qs : ''}`;
+
+    // 転送ヘッダーの構築 (Rangeヘッダーを必ず透過させる)
+    const forwardHeaders = new Headers();
+    forwardHeaders.set('ngrok-skip-browser-warning', 'true');
+    if (clientApiKey) {
+      forwardHeaders.set('X-API-Key', clientApiKey);
+    }
+    const contentType = request.headers.get('Content-Type');
+    if (contentType) forwardHeaders.set('Content-Type', contentType);
+
+    const rangeHeader = request.headers.get('Range');
+    if (rangeHeader) forwardHeaders.set('Range', rangeHeader);
+
+    const upstreamRequest = new Request(forwardUrl, {
+      method: request.method,
+      headers: forwardHeaders,
+      body: ['GET', 'HEAD'].includes(request.method) ? undefined : request.body,
+      redirect: 'follow',
+    });
+
     try {
-      const forwardHeaders = new Headers();
-
-      const contentType = request.headers.get("Content-Type");
-      if (contentType) {
-        forwardHeaders.set("Content-Type", contentType);
+      const upstreamResponse = await fetch(upstreamRequest);
+      const responseHeaders = new Headers(upstreamResponse.headers);
+      const cors = corsHeaders(request);
+      for (const [k, v] of Object.entries(cors)) {
+        responseHeaders.set(k, v);
       }
-
-      const accept = request.headers.get("Accept");
-      if (accept) {
-        forwardHeaders.set("Accept", accept);
-      }
-
-      // ngrok の無料版ブラウザ警告画面を確実にバイパスするヘッダー
-      forwardHeaders.set("ngrok-skip-browser-warning", "true");
-      forwardHeaders.set("User-Agent", "Cloudflare-Workers-Video-Router/2.0");
-
-      const fetchOptions = {
-        method: request.method,
-        headers: forwardHeaders,
-        redirect: "follow",
-      };
-
-      // POST / PUT などの場合はボディ（動画・BGM・編集JSON）をストリーム転送
-      if (request.method !== "GET" && request.method !== "HEAD") {
-        fetchOptions.body = request.body;
-        fetchOptions.duplex = "half";
-      }
-
-      const backendResponse = await fetch(parsedTarget.toString(), fetchOptions);
-
-      // バックエンドからのレスポンスヘッダーをコピーし、CORSヘッダーを上書き付与
-      const responseHeaders = new Headers(backendResponse.headers);
-      Object.entries(corsHeaders).forEach(([key, value]) => {
-        responseHeaders.set(key, value);
-      });
-
-      return new Response(backendResponse.body, {
-        status: backendResponse.status,
-        statusText: backendResponse.statusText,
+      // HTML警告ページではなく純粋なレスポンスとして返す
+      return new Response(upstreamResponse.body, {
+        status: upstreamResponse.status,
+        statusText: upstreamResponse.statusText,
         headers: responseHeaders,
       });
     } catch (err) {
       return new Response(
-        JSON.stringify({
-          error: "Bad Gateway / GPU Connection Failed",
-          message:
-            "Google Colab (GPUサーバー) への接続に失敗しました。Colabが起動しているか、ngrokのURLが最新か確認してください。",
-          detail: err.message,
-          target: parsedTarget.toString(),
-        }),
-        {
-          status: 502,
-          headers: { "Content-Type": "application/json;charset=UTF-8", ...corsHeaders },
-        }
+        JSON.stringify({ error: 'Upstream connection failed', detail: String(err) }),
+        { status: 502, headers: { 'Content-Type': 'application/json', ...corsHeaders(request) } }
       );
     }
   },
 };
-
-function getStatusPageHtml(workerOrigin) {
-  return `<!DOCTYPE html>
-<html lang="ja">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>GPU Router Status - Premiere Pro Web Editor</title>
-  <script src="https://cdn.tailwindcss.com"></script>
-</head>
-<body class="bg-zinc-950 text-zinc-200 min-h-screen flex items-center justify-center p-4 font-sans">
-  <div class="max-w-lg w-full bg-zinc-900 border border-zinc-800 rounded-xl shadow-2xl p-6 space-y-5">
-    <div class="flex items-center justify-between border-b border-zinc-800 pb-4">
-      <div class="flex items-center space-x-3">
-        <span class="w-3 h-3 rounded-full bg-emerald-400 animate-pulse"></span>
-        <h1 class="text-lg font-bold text-white">Cloudflare Workers 中継ルーター稼働中</h1>
-      </div>
-      <span class="text-xs bg-pink-500/20 text-pink-400 border border-pink-500/30 px-2.5 py-1 rounded-md font-mono">v2.0 NLE Ready</span>
-    </div>
-
-    <div class="space-y-2 text-xs text-zinc-400 leading-relaxed">
-      <p>このURLは Premiere Pro風 動画編集Webアプリ（<code class="text-zinc-200">index.html</code>）と Google Colab（FastAPI / FFmpeg）を繋ぐ中継ルーターです。</p>
-      <div class="bg-zinc-950 p-3 rounded-lg border border-zinc-800 space-y-1 font-mono text-[11px]">
-        <div class="text-zinc-500">// エディタに設定するルーターURL:</div>
-        <div class="text-pink-400 select-all break-all">${workerOrigin}</div>
-      </div>
-    </div>
-
-    <div class="space-y-3 bg-zinc-950/60 p-4 rounded-lg border border-zinc-800">
-      <label class="block text-xs font-semibold text-zinc-300">Google Colab (ngrok) 疎通テスト</label>
-      <div class="flex space-x-2">
-        <input type="text" id="testUrl" placeholder="https://xxxx.ngrok-free.dev" 
-               class="flex-1 bg-zinc-900 border border-zinc-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-pink-500">
-        <button onclick="checkConnection()" id="testBtn"
-                class="bg-pink-600 hover:bg-pink-500 text-white text-xs font-bold px-4 py-2 rounded-lg transition">
-          接続確認
-        </button>
-      </div>
-      <pre id="testResult" class="hidden text-[11px] font-mono p-3 rounded bg-zinc-900 border border-zinc-800 overflow-x-auto text-emerald-400"></pre>
-    </div>
-  </div>
-
-  <script>
-    async function checkConnection() {
-      const target = document.getElementById('testUrl').value.trim();
-      const resBox = document.getElementById('testResult');
-      const btn = document.getElementById('testBtn');
-      if (!target) { alert('ngrokのURLを入力してください'); return; }
-      btn.disabled = true;
-      btn.textContent = '確認中...';
-      resBox.classList.remove('hidden', 'text-red-400', 'text-emerald-400');
-      resBox.textContent = 'Connecting via Cloudflare Worker...';
-      try {
-        const res = await fetch(window.location.origin + '/?target=' + encodeURIComponent(target), {
-          method: 'GET',
-          headers: { 'X-Target-GPU-URL': target }
-        });
-        const text = await res.text();
-        resBox.classList.add(res.ok ? 'text-emerald-400' : 'text-amber-400');
-        resBox.textContent = 'HTTP ' + res.status + ' ' + res.statusText + '\\n' + text.slice(0, 500);
-      } catch (e) {
-        resBox.classList.add('text-red-400');
-        resBox.textContent = 'Error: ' + e.message;
-      } finally {
-        btn.disabled = false;
-        btn.textContent = '接続確認';
-      }
-    }
-  </script>
-</body>
-</html>`;
-}
